@@ -32,8 +32,8 @@
 </p>
 
 > **Early preview.** Tried on one Windows 11 PC with TeamTalk 5.23 and its built-in camera. The installer is **not
-> code-signed**. Read the [known limitations](docs/release-notes/v0.1.0.md#known-limitations) first.
-> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.1.0.md#bahasa-indonesia).
+> code-signed**. Read the [known limitations](docs/release-notes/v0.2.0.md#known-limitations) first.
+> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.2.0.md#bahasa-indonesia).
 
 <p align="center">
   <a href="#a-tour">A tour</a> ·
@@ -52,7 +52,7 @@
 <table>
 <tr>
 <td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a camera source list showing Surface Camera Front, a Refresh list button, a large Start button, a status box that says Stopped, two start-up check boxes, TeamTalk setup instructions, a language list and an Exit button" width="100%"><p align="center"><sub><b>The app.</b> Choose a camera, press Start. The TeamTalk settings to pick are written in the window, where a screen reader can read them.</sub></p></td>
-<td width="58%" valign="top"><img src="docs/images/camera-idle.png" alt="The picture Tumon Camera shows with no source: the Tumon logo and the words Virtual Camera on a light blue background, with a turning circle underneath" width="100%"><p align="center"><sub><b>No source yet.</b> The logo with a turning circle, so the other side can tell the video is alive. In the next version; 0.1.0 shows colour bars.</sub></p></td>
+<td width="58%" valign="top"><img src="docs/images/camera-idle.png" alt="The picture Tumon Camera shows with no source: the Tumon logo and the words Virtual Camera on a light blue background, with a turning circle underneath" width="100%"><p align="center"><sub><b>No source yet.</b> The logo with a turning circle, so the other side can tell the video is alive.</sub></p></td>
 </tr>
 </table>
 

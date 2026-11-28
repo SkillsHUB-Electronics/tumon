@@ -67,7 +67,7 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
 - [ ] Known and accepted for now: the TeamTalk phone app shows red and blue swapped; some lag on phones.
 - [ ] Resolution and frame-rate selection.
 - [x] Fallback picture when no source is active: the Tumon artwork with a turning circle (automated tests; seen in
-  TeamTalk on the build PC, user report; not in a release yet).
+  TeamTalk on the build PC, user report; part of 0.2.0).
 - [ ] Installer (Inno Setup): registers and unregisters the camera cleanly; code-signed.
 - [ ] Keyboard-only and Narrator-tested interface, English and Bahasa Indonesia.
 
