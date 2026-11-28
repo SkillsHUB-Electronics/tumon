@@ -7,6 +7,13 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Verified
+- `v0.2.0` published as a GitHub pre-release (2026-11-28, on the maintainer's instruction), tag on the merge commit,
+  asset digest equal to the local installer.
+- A 0.2.0 build made before the merge (same source) was installed over the previous install on the build PC: one
+  uninstall entry "Tumon version 0.2.0", Tumon Camera present, works in TeamTalk (user-reported). **The published
+  installer file itself, built afterwards from `main`, had not been installed anywhere when it was published.**
+
 ## [0.2.0] - 2026-11-28
 
 Preview (pre-release, installer not code-signed). Known limitations are in
