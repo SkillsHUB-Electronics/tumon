@@ -7,6 +7,11 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+Preview (pre-release, installer not code-signed). Known limitations are in
+[the release notes](docs/release-notes/v0.2.0.md).
+
 ### Changed
 - README rewritten in the layout of the sister project Tapis, with a screenshot of the app and of the camera picture;
   the 0.1.0 release notes shortened to the same style, and the repository's About text, link and topics filled in.
@@ -225,5 +230,6 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SkillsHUB-Electronics/tumon/releases/tag/v0.1.0

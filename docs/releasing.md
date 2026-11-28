@@ -1,7 +1,6 @@
 # Releasing
 
-1. **Bump the version** in `pyproject.toml` and the Python package `__init__` (both once they exist).
-   The installer reads the version from `pyproject.toml`.
+1. **Bump the version** in the places listed under *Building the installer*.
 2. **Update [CHANGELOG.md](../CHANGELOG.md)**: move the *Unreleased* entries under the new version with
    today's date, and add the compare link at the bottom.
 3. **Merge** the pull request into `main`. CI must be green.
@@ -9,7 +8,8 @@
    in TeamTalk, uninstall, check it is gone. Record anything unexpected in the changelog.
 5. **Publish a GitHub release** with tag `vX.Y.Z` on `main`, title `Tumon vX.Y.Z`, and the changelog
    section as the notes (in English). Releases are published by a maintainer, not by agents.
-6. The installer and DLL must be **code-signed** before they are attached.
+6. **Code signing** is not set up yet. Until it is, releases stay marked *pre-release* and their notes say the
+   installer is unsigned.
 
 ## Building the installer
 
@@ -19,8 +19,9 @@ $cmake = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DBuildDir=$env:USERPROFILE\build\tumon\Release" packaging\windows\installer.iss
 ```
 
-The version is `0.1.0` in `cpp/CMakeLists.txt`, `cpp/app/resource.h`, `cpp/app/app.manifest` and
-`packaging/windows/installer.iss`: change them together.
+The version is written in `cpp/CMakeLists.txt`, `cpp/app/resource.h`, `cpp/app/app.manifest` and
+`packaging/windows/installer.iss`: change them together. Also update the version named in the bug-report form,
+`SECURITY.md` and `PRIVACY.md`.
 
 ## Checklist for the first release
 
@@ -32,6 +33,6 @@ The version is `0.1.0` in `cpp/CMakeLists.txt`, `cpp/app/resource.h`, `cpp/app/a
 
 ## Versioning
 
-[Semantic Versioning](https://semver.org/): a new feature bumps the minor version (0.1.0 → 0.2.0), a fix
-bumps the patch version (0.1.0 → 0.1.1). 1.0.0 will mark the end of the beta. The latest release is `0.1.0` (preview)
-.
+[Semantic Versioning](https://semver.org/): a new feature or visible change bumps the minor version (0.1.0 → 0.2.0), a
+fix bumps the patch version (0.2.0 → 0.2.1). 1.0.0 will mark the end of the preview. Published releases are listed on
+the [releases page](https://github.com/SkillsHUB-Electronics/tumon/releases).

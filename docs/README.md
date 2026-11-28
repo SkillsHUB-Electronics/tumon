@@ -7,6 +7,7 @@
 | [Accessibility](accessibility.md) | Contributors | Keyboard and screen-reader requirements, how to test |
 | [Troubleshooting](troubleshooting.md) | Users | Camera not listed, black picture, uninstall |
 | [Releasing](releasing.md) | Maintainers | Version bump, changelog, GitHub release |
+| [Release notes 0.2.0](release-notes/v0.2.0.md) | Users, maintainers | The logo picture when no source is running; known limitations |
 | [Release notes 0.1.0](release-notes/v0.1.0.md) | Users, maintainers | The first preview release: how to use it and known limitations |
 | [Research: TeamTalk and Iriun](research/teamtalk-iriun-findings.md) | Everyone | What we measured and what it implies |
 | [Research: device probe results](research/probe-results-2026-11-23.md) | Everyone | Formats offered by Iriun, OBS, SplitCam and a laptop camera |
