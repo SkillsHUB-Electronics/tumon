@@ -12,14 +12,16 @@ All notable changes to Tumon are listed here. The format follows
   the 0.1.0 release notes shortened to the same style, and the repository's About text, link and topics filled in.
 - With no source running, Tumon Camera now shows the Tumon logo artwork with a turning circle instead of colour bars.
   A 4:3 size crops the artwork a little at the sides, without black bars. Colour bars remain only as the fallback if
-  the artwork cannot be loaded. Checked by automated tests and by looking at a rendered frame; not yet seen in
-  TeamTalk.
+  the artwork cannot be loaded. Checked by automated tests and by looking at a rendered frame.
 
 ### Verified
 - The published `v0.1.0` installer, downloaded from GitHub (hash matches the release), installed on the build PC: one
   uninstall entry "Tumon version 0.1.0", program files from the release build, Tumon Camera present. The downloaded
   file carried no "mark of the web" when checked, so whether SmartScreen would warn is not established.
 - With that installation the video shows in TeamTalk (user-reported).
+- An installer built from `main` after the merge, installed over 0.1.0 on the same PC (installed camera DLL matches
+  the build): TeamTalk shows the logo picture with the turning circle (user-reported). The return to the logo after
+  pressing Stop was not reported.
 
 ## [0.1.0] - 2026-11-28
 
