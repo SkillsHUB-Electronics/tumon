@@ -1,0 +1,911 @@
+#include "main_window.h"
+
+#include <QAccessible>
+#include <QApplication>
+#include <QButtonGroup>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QShortcut>
+#include <QStackedWidget>
+#include <QStyleHints>
+#include <QSystemTrayIcon>
+#include <QTabBar>
+#include <QTimer>
+#include <QUrl>
+#include <QVBoxLayout>
+
+#include "../src/feeder/rtsp_source.h"
+#include "../src/feeder/rtsp_url.h"
+#include "../src/feeder/screen_capture.h"
+#include "../src/source/yuy2_scaler.h"
+#include "resource.h"
+#include "theme.h"
+#include "widgets.h"
+
+namespace tumon::ui {
+
+namespace {
+
+constexpr int kSettingsTab = 2;
+constexpr int kTabs = 4;
+const char* kRepository = "https://github.com/SkillsHUB-Electronics/tumon";
+
+// strings.h marks shortcuts with "&" and breaks lines with "\r\n"; Qt understands the first and wants "\n".
+QString T(const wchar_t* text) { return QString::fromWCharArray(text).remove('\r'); }
+QString T(const std::wstring& text) { return T(text.c_str()); }
+// The same text where "&" would not be understood (tooltips, announcements, window titles).
+QString Plain(const std::wstring& text) { return T(text).remove('&'); }
+
+std::string Utf8(const std::wstring& text) { return QString::fromStdWString(text).toStdString(); }
+
+const Strings* ChooseLanguage(const std::wstring& setting) {
+    if (setting == L"id") return &kIndonesian;
+    if (setting == L"en") return &kEnglish;
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_INDONESIAN ? &kIndonesian : &kEnglish;
+}
+
+QFrame* Card() {
+    auto* frame = new QFrame;
+    frame->setObjectName("card");
+    return frame;
+}
+
+QLabel* Heading() {
+    auto* label = new QLabel;
+    label->setObjectName("heading");
+    return label;
+}
+
+// Text that keyboard and screen-reader users can reach and read.
+QLabel* Readable() {
+    auto* label = new QLabel;
+    label->setWordWrap(true);
+    label->setTextFormat(Qt::PlainText);
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    label->setFocusPolicy(Qt::StrongFocus);
+    return label;
+}
+
+}  // namespace
+
+UINT ShowMessageId() {
+    static const UINT id = RegisterWindowMessageW(L"Tumon.ShowMainWindow");
+    return id;
+}
+
+MainWindow::MainWindow(const Settings& settings) : settings_(settings) {
+    text_ = ChooseLanguage(settings_.language);
+    Build();
+    BuildTray();
+    ApplyThemeChoice();
+    RefreshSources();
+    Retranslate();
+    resize(800, 640);
+    winId();  // the native window exists even when starting hidden, so a second start can reach it
+    // Follow Windows when it switches between light and dark.
+    connect(qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+        if (settings_.theme == L"system") QTimer::singleShot(0, this, [this] { SetIcons(); ApplyThemeChoice(); });
+    });
+}
+
+MainWindow::~MainWindow() {
+    sending_ = false;
+    feeder_.Stop();  // before the widgets the callbacks use are gone
+}
+
+// ------------------------------------------------------------------------------------------ building
+
+void MainWindow::Build() {
+    setObjectName("page");
+    setAttribute(Qt::WA_StyledBackground);
+    setWindowTitle("Tumon");
+    auto* all = new QVBoxLayout(this);
+    all->setContentsMargins(0, 0, 0, 12);
+    all->setSpacing(8);
+    all->addWidget(header_ = new Header);
+
+    auto* body = new QVBoxLayout;
+    body->setContentsMargins(12, 0, 12, 0);
+    body->setSpacing(10);
+    all->addLayout(body, 1);
+
+    tabs_ = new QTabBar;
+    tabs_->setExpanding(false);
+    tabs_->setDrawBase(false);
+    tabs_->setIconSize(QSize(18, 18));
+    tabs_->setFocusPolicy(Qt::StrongFocus);
+    for (int i = 0; i < kTabs; ++i) tabs_->addTab(QString());
+    body->addWidget(tabs_);
+    body->addWidget(BuildSourceCard());
+
+    pages_ = new QStackedWidget;
+    pages_->addWidget(BuildVideoPage());
+    pages_->addWidget(BuildGuidePage());
+    pages_->addWidget(BuildSettingsPage());
+    pages_->addWidget(BuildAboutPage());
+    body->addWidget(pages_, 1);
+
+    auto* statusCard = Card();
+    auto* row = new QHBoxLayout(statusCard);
+    row->setContentsMargins(14, 8, 14, 8);
+    row->setSpacing(8);
+    dot_ = new QLabel;
+    dot_->setFixedSize(12, 12);
+    stateWord_ = Heading();
+    status_ = Readable();
+    row->addWidget(dot_);
+    row->addWidget(stateWord_);
+    row->addSpacing(14);
+    row->addWidget(status_, 1);
+    statusCard->setMinimumHeight(58);
+    body->addWidget(statusCard);
+
+    connect(tabs_, &QTabBar::currentChanged, this, [this](int index) {
+        pages_->setCurrentIndex(index);
+        UpdatePreview();
+    });
+    auto changeTab = [this](int step) { tabs_->setCurrentIndex((tabs_->currentIndex() + step + kTabs) % kTabs); };
+    connect(new QShortcut(QKeySequence("Ctrl+Tab"), this), &QShortcut::activated, this, [changeTab] { changeTab(1); });
+    connect(new QShortcut(QKeySequence("Ctrl+Shift+Tab"), this), &QShortcut::activated, this, [changeTab] { changeTab(-1); });
+    connect(new QShortcut(QKeySequence(Qt::Key_F5), this), &QShortcut::activated, this, [this] { RefreshSources(); });
+}
+
+QWidget* MainWindow::BuildSourceCard() {
+    auto* card = Card();
+    auto* grid = new QGridLayout(card);
+    grid->setContentsMargins(14, 12, 14, 12);
+    grid->setHorizontalSpacing(10);
+    auto* beside = new QVBoxLayout;
+    cameraIcon_ = new QLabel;
+    cameraIcon_->setAlignment(Qt::AlignCenter);
+    sourceLabel_ = Heading();
+    sourceLabel_->setAlignment(Qt::AlignCenter);
+    beside->addWidget(cameraIcon_);
+    beside->addWidget(sourceLabel_);
+    grid->addLayout(beside, 0, 0, 2, 1);
+    combo_ = new QComboBox;
+    combo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);  // long window titles must not widen
+    combo_->setMinimumContentsLength(16);
+    combo_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    sourceLabel_->setBuddy(combo_);
+    network_ = new QPushButton;
+    refresh_ = new QPushButton;
+    start_ = new QPushButton;
+    start_->setObjectName("primary");
+    for (QPushButton* button : {refresh_, start_}) button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    refresh_->setMinimumWidth(130);
+    start_->setMinimumWidth(116);
+    grid->addWidget(combo_, 0, 1);
+    grid->addWidget(network_, 1, 1);
+    grid->addWidget(refresh_, 0, 2, 2, 1);
+    grid->addWidget(start_, 0, 3, 2, 1);
+    grid->setColumnStretch(1, 1);
+    card->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+
+    connect(combo_, &QComboBox::currentIndexChanged, this, [this] { SourceChosen(); });
+    connect(refresh_, &QPushButton::clicked, this, [this] { RefreshSources(); });
+    connect(start_, &QPushButton::clicked, this, [this] { sending_ ? StopSending() : StartSending(); });
+    connect(network_, &QPushButton::clicked, this, [this] {
+        // A change takes effect at once if the network camera is being sent.
+        if (EditNetworkCamera() && sending_ && sendingKind_ == SourceKind::Network) {
+            if (settings_.networkAddress.empty()) StopSending();
+            else StartSending();
+        }
+    });
+    return card;
+}
+
+QWidget* MainWindow::BuildVideoPage() {
+    auto* card = Card();
+    auto* layout = new QVBoxLayout(card);
+    auto* top = new QHBoxLayout;
+    previewIcon_ = new QLabel;
+    previewLabel_ = Heading();
+    showPreview_ = new QCheckBox;
+    showPreview_->setChecked(settings_.showPreview);
+    top->addWidget(previewIcon_);
+    top->addWidget(previewLabel_);
+    top->addStretch(1);
+    top->addWidget(showPreview_);
+    layout->addLayout(top);
+    layout->addWidget(preview_ = new Preview, 1);
+    connect(showPreview_, &QCheckBox::toggled, this, [this](bool on) {
+        settings_.showPreview = on;
+        SaveSettings(settings_);
+        UpdatePreview();
+    });
+    return card;
+}
+
+QWidget* MainWindow::BuildGuidePage() {
+    auto* card = Card();
+    auto* layout = new QHBoxLayout(card);
+    layout->setSpacing(18);
+    auto* steps = new QVBoxLayout;
+    steps->setSpacing(12);
+    for (int i = 0; i < 4; ++i) {
+        auto* row = new QHBoxLayout;
+        auto* number = new QLabel(QString::number(i + 1));
+        number->setObjectName("number");
+        number->setAlignment(Qt::AlignCenter);
+        number->setFixedSize(26, 26);
+        auto* texts = new QVBoxLayout;
+        texts->setSpacing(2);
+        stepTitle_[i] = Heading();
+        stepText_[i] = Readable();
+        texts->addWidget(stepTitle_[i]);
+        texts->addWidget(stepText_[i]);
+        row->addWidget(number, 0, Qt::AlignTop);
+        row->addLayout(texts, 1);
+        steps->addLayout(row);
+    }
+    steps->addStretch(1);
+    auto* tips = new QVBoxLayout;
+    tipsTitle_ = Heading();
+    tipsTitle_->setWordWrap(true);
+    tips_ = Readable();
+    trouble_ = new QPushButton;
+    tips->addWidget(tipsTitle_);
+    tips->addWidget(tips_);
+    tips->addStretch(1);
+    tips->addWidget(trouble_);
+    layout->addLayout(steps, 3);
+    layout->addLayout(tips, 2);
+    connect(trouble_, &QPushButton::clicked, this,
+            [] { QDesktopServices::openUrl(QUrl(QString(kRepository) + "/blob/main/docs/troubleshooting.md")); });
+    return card;
+}
+
+QWidget* MainWindow::BuildSettingsPage() {
+    auto* card = Card();
+    auto* layout = new QVBoxLayout(card);
+    layout->addWidget(general_ = Heading());
+    auto* row = new QHBoxLayout;
+    languageLabel_ = new QLabel;
+    language_ = new QComboBox;
+    language_->addItems({QString(), "English", "Bahasa Indonesia"});
+    language_->setCurrentIndex(settings_.language == L"en" ? 1 : settings_.language == L"id" ? 2 : 0);
+    languageLabel_->setBuddy(language_);
+    themeLabel_ = new QLabel;
+    row->addWidget(languageLabel_);
+    row->addWidget(language_);
+    row->addSpacing(24);
+    row->addWidget(themeLabel_);
+    auto* group = new QButtonGroup(this);
+    for (int i = 0; i < 3; ++i) {
+        themeButton_[i] = new QRadioButton;
+        themeButton_[i]->setObjectName("segment");
+        group->addButton(themeButton_[i], i);
+        row->addWidget(themeButton_[i]);
+    }
+    themeButton_[settings_.theme == L"dark" ? 1 : settings_.theme == L"system" ? 2 : 0]->setChecked(true);
+    row->addStretch(1);
+    layout->addLayout(row);
+    layout->addSpacing(12);
+    background_ = Heading();
+    autoStart_ = new QCheckBox;
+    autoStart_->setChecked(settings_.startSendingOnOpen);
+    runAtLogin_ = new QCheckBox;
+    runAtLogin_->setChecked(IsRunAtLogin());
+    closeNote_ = new QLabel;
+    closeNote_->setObjectName("muted");
+    closeNote_->setWordWrap(true);
+    exit_ = new QPushButton;
+    layout->addWidget(background_);
+    layout->addWidget(autoStart_);
+    layout->addWidget(runAtLogin_);
+    layout->addWidget(closeNote_);
+    layout->addStretch(1);
+    layout->addWidget(exit_, 0, Qt::AlignLeft);
+
+    connect(language_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        settings_.language = index == 1 ? L"en" : index == 2 ? L"id" : L"auto";
+        SaveSettings(settings_);
+        text_ = ChooseLanguage(settings_.language);
+        Retranslate();
+        if (!sending_) RefreshSources();  // screen and window labels are translated
+    });
+    connect(group, &QButtonGroup::idClicked, this, [this](int id) {
+        settings_.theme = id == 1 ? L"dark" : id == 2 ? L"system" : L"light";
+        SaveSettings(settings_);
+        ApplyThemeChoice();
+    });
+    connect(autoStart_, &QCheckBox::toggled, this, [this](bool on) {
+        settings_.startSendingOnOpen = on;
+        SaveSettings(settings_);
+    });
+    connect(runAtLogin_, &QCheckBox::clicked, this, [this](bool on) {
+        SetRunAtLogin(on);
+        runAtLogin_->setChecked(IsRunAtLogin());
+    });
+    connect(exit_, &QPushButton::clicked, this, [this] { Quit(); });
+    return card;
+}
+
+QWidget* MainWindow::BuildAboutPage() {
+    auto* card = Card();
+    auto* layout = new QVBoxLayout(card);
+    aboutLabel_ = Heading();
+    about_ = new QPlainTextEdit;
+    about_->setReadOnly(true);
+    about_->setTabChangesFocus(true);
+    about_->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    aboutLabel_->setBuddy(about_);
+    auto* links = new QHBoxLayout;
+    for (int i = 0; i < 3; ++i) links->addWidget(link_[i] = new QPushButton, 1);
+    layout->addWidget(aboutLabel_);
+    layout->addWidget(about_, 1);
+    layout->addLayout(links);
+    const char* pages[3] = {"/releases", "/blob/main/PRIVACY.md", "/blob/main/THIRD_PARTY_NOTICES.md"};
+    for (int i = 0; i < 3; ++i) {
+        const QUrl url(QString(kRepository) + pages[i]);
+        connect(link_[i], &QPushButton::clicked, this, [url] { QDesktopServices::openUrl(url); });
+    }
+    return card;
+}
+
+// ------------------------------------------------------------------------------------------ tray
+
+void MainWindow::BuildTray() {
+    if (!QSystemTrayIcon::isSystemTrayAvailable()) return;
+    tray_ = new QSystemTrayIcon(qApp->windowIcon(), this);
+    trayMenu_ = new QMenu(this);
+    tray_->setContextMenu(trayMenu_);
+    connect(trayMenu_, &QMenu::aboutToShow, this, [this] { FillTrayMenu(); });
+    connect(tray_, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) ShowAndRaise();
+    });
+    FillTrayMenu();
+    tray_->show();
+}
+
+void MainWindow::FillTrayMenu() {
+    // Screens and windows come and go: show what is there now. Not while the network dialog is open.
+    if (!sending_ && !QApplication::activeModalWidget() && combo_->count() > 0) RefreshSources();
+    trayMenu_->clear();
+    QAction* open = trayMenu_->addAction(T(text_->trayOpen), this, [this] { ShowAndRaise(); });
+    trayMenu_->setDefaultAction(open);
+    trayMenu_->addAction(T(sending_ ? text_->stop : text_->start), this, [this] { sending_ ? StopSending() : StartSending(); });
+    // Choosing here follows the same rules as the list: a screen or window is not shared until Start is chosen.
+    QMenu* sources = trayMenu_->addMenu(T(text_->traySource));
+    for (int i = 0; i < combo_->count(); ++i) {
+        QString label = combo_->itemText(i);
+        if (label.size() > 60) label = label.left(60) + "...";
+        QAction* action = sources->addAction(label.replace("&", "&&"), this, [this, i] {
+            if (i < combo_->count()) combo_->setCurrentIndex(i);
+        });
+        action->setCheckable(true);
+        action->setChecked(i == combo_->currentIndex());
+    }
+    trayMenu_->addAction(T(text_->traySettings), this, [this] {
+        ShowAndRaise();
+        tabs_->setCurrentIndex(kSettingsTab);
+    });
+    trayMenu_->addSeparator();
+    trayMenu_->addAction(T(text_->trayExit), this, [this] { Quit(); });
+}
+
+// ------------------------------------------------------------------------------------------ looks and texts
+
+void MainWindow::ApplyThemeChoice() {
+    static bool applying = false;  // setting the colour scheme reports a change of colour scheme
+    if (applying) return;
+    applying = true;
+    ApplyTheme(*qApp, QString::fromStdWString(settings_.theme));
+    applying = false;
+    SetIcons();
+    update();
+}
+
+void MainWindow::SetIcons() {
+    const bool contrast = HighContrast();
+    const Theme& theme = CurrentTheme();
+    const QColor ink = contrast ? palette().color(QPalette::ButtonText) : theme.text;
+    const QColor accent = contrast ? ink : theme.accentText;
+    const QColor white = contrast ? palette().color(QPalette::HighlightedText) : QColor(Qt::white);
+    const char16_t glyphs[kTabs] = {kGlyphVideo, kGlyphGuide, kGlyphSettings, kGlyphInfo};
+    for (int i = 0; i < kTabs; ++i) tabs_->setTabIcon(i, Glyph(glyphs[i], ink, white));
+    cameraIcon_->setPixmap(Glyph(kGlyphCamera, accent, accent).pixmap(44, 44));
+    previewIcon_->setPixmap(Glyph(kGlyphMonitor, accent, accent).pixmap(20, 20));
+    refresh_->setIcon(Glyph(kGlyphRefresh, ink, ink));
+    network_->setIcon(Glyph(kGlyphSettings, network_->isEnabled() ? ink : theme.muted, ink));
+    start_->setIcon(Glyph(sending_ ? kGlyphStop : kGlyphPlay, contrast ? ink : white, white));
+    exit_->setIcon(Glyph(kGlyphPower, ink, ink));
+}
+
+void MainWindow::Retranslate() {
+    const Strings& t = *text_;
+    header_->subtitle()->setText(T(t.subtitle));
+    const wchar_t* tabs[kTabs] = {t.tabVideo, t.tabGuide, t.tabSettings, t.tabAbout};
+    for (int i = 0; i < kTabs; ++i) tabs_->setTabText(i, T(tabs[i]));
+    tabs_->setAccessibleName("Tumon");
+    sourceLabel_->setText(T(t.cameraLabel));
+    combo_->setAccessibleName(Plain(t.cameraLabel));
+    refresh_->setText(T(t.refresh));
+    network_->setText(T(t.networkButton));
+    previewLabel_->setText(T(t.previewLabel));
+    showPreview_->setText(T(t.showPreview));
+    for (int i = 0; i < 4; ++i) {
+        wchar_t step[40];
+        swprintf_s(step, t.stepLabel, i + 1);
+        stepTitle_[i]->setText(T(step));
+        stepText_[i]->setText(T(t.steps[i]));
+        stepText_[i]->setAccessibleName(T(step) + ": " + T(t.steps[i]));
+    }
+    tipsTitle_->setText(T(t.tipsLabel));
+    tips_->setText(T(t.tips));
+    tips_->setAccessibleName(T(t.tipsLabel) + " " + T(t.tips));
+    trouble_->setText(T(t.troubleButton));
+    general_->setText(T(t.groupGeneral));
+    languageLabel_->setText(T(t.languageLabel));
+    language_->setItemText(0, T(t.languageAuto));
+    themeLabel_->setText(T(t.themeLabel));
+    const wchar_t* themes[3] = {t.themeLight, t.themeDark, t.themeSystem};
+    for (int i = 0; i < 3; ++i) themeButton_[i]->setText(T(themes[i]));
+    background_->setText(T(t.groupBackground));
+    autoStart_->setText(T(t.autoStart));
+    runAtLogin_->setText(T(t.runAtLogin));
+    closeNote_->setText(T(t.closeNote));
+    exit_->setText(T(t.exitButton));
+
+    wchar_t version[600];
+    swprintf_s(version, t.aboutText, TUMON_VERSION_STRING);
+    QString about = T(version);
+    if (RtspSource::Supported()) about += "\n" + T(t.aboutFfmpeg);
+    about += "\n" + QString("Qt %1 (LGPL v3).").arg(qVersion());
+    about += "\n\n" + T(t.aboutKeys);
+    aboutLabel_->setText(T(t.aboutLabel));
+    about_->setPlainText(about);
+    about_->setAccessibleName(Plain(t.aboutLabel));
+    const wchar_t* links[3] = {t.releasesButton, t.privacyButton, t.noticesButton};
+    for (int i = 0; i < 3; ++i) link_[i]->setText(T(links[i]));
+    ShowStatus(false);
+    UpdatePreview();
+}
+
+// ------------------------------------------------------------------------------------------ sources
+
+const MainWindow::Source* MainWindow::SelectedSource() const {
+    const int index = combo_->currentIndex();
+    if (index < 0 || static_cast<size_t>(index) >= sources_.size()) return nullptr;
+    return &sources_[index];
+}
+
+void MainWindow::RememberSource(const Source& source) {
+    if (source.kind == SourceKind::Window) return;  // windows are not remembered: titles can hold private things
+    settings_.useNetwork = source.kind == SourceKind::Network;
+    if (source.kind == SourceKind::Camera) {
+        settings_.camera = source.label;
+        settings_.screen.clear();
+    } else if (source.kind == SourceKind::Screen) {
+        settings_.screen = source.device;
+    }
+    SaveSettings(settings_);
+}
+
+// Cameras first, then the network camera, screens, and the windows that are open now.
+void MainWindow::RefreshSources() {
+    installed_ = IsTumonCameraInstalled();
+    const Strings& t = *text_;
+    const Source* current = SelectedSource();
+    const HWND keepWindow = current ? current->window : nullptr;
+
+    std::vector<Source> sources;
+    int selected = -1;
+    for (const std::wstring& name : ListSourceCameras()) {
+        if (!settings_.useNetwork && settings_.screen.empty() && name == settings_.camera) selected = static_cast<int>(sources.size());
+        sources.push_back({SourceKind::Camera, name, L"", nullptr, nullptr});
+    }
+    // Keep showing a saved camera that is unplugged right now: the engine waits for it.
+    if (selected < 0 && !settings_.useNetwork && settings_.screen.empty() && !settings_.camera.empty()) {
+        selected = static_cast<int>(sources.size());
+        sources.push_back({SourceKind::Camera, settings_.camera, L"", nullptr, nullptr});
+    }
+    if (RtspSource::Supported()) {
+        if (settings_.useNetwork) selected = static_cast<int>(sources.size());
+        sources.push_back({SourceKind::Network, t.sourceNetwork, L"", nullptr, nullptr});
+    }
+    int number = 0;
+    for (const ScreenInfo& screen : ListScreens()) {
+        wchar_t label[100];
+        swprintf_s(label, screen.primary ? t.sourceMainScreen : t.sourceScreen, ++number, screen.width, screen.height);
+        if (!settings_.useNetwork && screen.device == settings_.screen) selected = static_cast<int>(sources.size());
+        sources.push_back({SourceKind::Screen, label, screen.device, screen.monitor, nullptr});
+    }
+    for (const WindowInfo& window : ListWindows()) {
+        wchar_t label[300];
+        _snwprintf_s(label, _TRUNCATE, t.sourceWindow, window.title.c_str());
+        if (window.window == keepWindow) selected = static_cast<int>(sources.size());
+        sources.push_back({SourceKind::Window, label, L"", nullptr, window.window});
+    }
+    if (selected < 0 && !sources.empty()) selected = 0;
+
+    {
+        const QSignalBlocker quiet(combo_);  // filling the list is not the user choosing
+        combo_->clear();
+        for (const Source& source : sources) combo_->addItem(QString::fromStdWString(source.label));
+        combo_->setCurrentIndex(selected);
+    }
+    sources_ = std::move(sources);
+    network_->setVisible(RtspSource::Supported());
+    network_->setEnabled(SelectedSource() && SelectedSource()->kind == SourceKind::Network);
+    SetIcons();
+    ShowStatus(false);
+}
+
+// The user chose another source, in the window or in the tray menu.
+void MainWindow::SourceChosen() {
+    network_->setEnabled(SelectedSource() && SelectedSource()->kind == SourceKind::Network);
+    SetIcons();
+    if (!SelectedSource()) return;
+    const Source source = *SelectedSource();
+    RememberSource(source);
+    if (!sending_) return;
+    // Camera to camera switches at once. Anything involving a screen or window stops first: arrowing through the list
+    // must never share things one after another. A network camera needs Start too: arrowing past it must not open a
+    // connection.
+    if (source.kind == SourceKind::Camera && sendingKind_ == SourceKind::Camera) {
+        StartSending();
+    } else {
+        StopSending();
+        SayStatus(text_->statusSourceChanged);
+    }
+}
+
+bool MainWindow::EditNetworkCamera() {
+    const Strings& t = *text_;
+    QDialog dialog(this);
+    dialog.setWindowTitle(Plain(t.networkTitle));
+    dialog.setMinimumWidth(440);
+    auto* layout = new QVBoxLayout(&dialog);
+    auto field = [&](const wchar_t* label, const std::wstring& value, bool secret) {
+        auto* name = new QLabel(T(label));
+        auto* edit = new QLineEdit(QString::fromStdWString(value));
+        if (secret) edit->setEchoMode(QLineEdit::Password);
+        name->setBuddy(edit);
+        edit->setAccessibleName(Plain(label));
+        layout->addWidget(name);
+        layout->addWidget(edit);
+        return edit;
+    };
+    QLineEdit* address = field(t.networkAddress, settings_.networkAddress, false);
+    QLineEdit* user = field(t.networkUser, settings_.networkUser, false);
+    QLineEdit* password = field(t.networkPassword, settings_.networkPassword, true);
+    auto* note = Readable();
+    note->setText(T(t.networkNote));
+    layout->addWidget(note);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Cancel)->setText(T(t.cancel));
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+        const std::wstring entered = address->text().toStdWString();
+        std::string url;
+        if (!entered.empty() && !ComposeRtspUrl(Utf8(entered), "", "", &url)) {
+            QMessageBox::warning(&dialog, Plain(t.networkTitle), T(t.networkBadAddress));
+            address->setFocus();
+            return;
+        }
+        dialog.accept();
+    });
+    if (dialog.exec() != QDialog::Accepted) return false;
+    settings_.networkAddress = address->text().toStdWString();
+    settings_.networkUser = user->text().toStdWString();
+    settings_.networkPassword = password->text().toStdWString();
+    SaveSettings(settings_);
+    return true;
+}
+
+// ------------------------------------------------------------------------------------------ sending
+
+void MainWindow::AutoStart() {
+    const Source* source = SelectedSource();
+    // Only a camera starts by itself. A screen or window is shared only when the user presses Start.
+    if (settings_.startSendingOnOpen && installed_ && source &&
+        (source->kind == SourceKind::Camera || (source->kind == SourceKind::Network && !settings_.networkAddress.empty()))) {
+        StartSending();
+    }
+}
+
+void MainWindow::StartSending() {
+    const Source* selected = SelectedSource();
+    if (!selected || !installed_) {
+        ShowStatus(true);
+        return;
+    }
+    const Source source = *selected;  // the dialog below runs an event loop, which may rebuild the list
+    RememberSource(source);
+
+    FeederOptions options;
+    if (source.kind == SourceKind::Network) {
+        if (settings_.networkAddress.empty() && (!EditNetworkCamera() || settings_.networkAddress.empty())) return;
+        if (!ComposeRtspUrl(Utf8(settings_.networkAddress), Utf8(settings_.networkUser), Utf8(settings_.networkPassword),
+                            &options.url)) {
+            ShowStatus(true);
+            return;
+        }
+    }
+    feeder_.Stop();
+    const unsigned session = ++session_;
+    options.kind = source.kind;
+    options.camera = source.label;
+    options.monitor = source.monitor;
+    options.window = source.window;
+    sendingKind_ = source.kind;
+    // While a whole screen is shared, leave Tumon's own window out of the picture (it would show itself endlessly).
+    SetWindowDisplayAffinity(reinterpret_cast<HWND>(winId()),
+                             source.kind == SourceKind::Screen ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+    sending_ = true;
+    lastStatus_ = FeederStatus{};
+    lastStatus_.state = FeederState::Waiting;
+    shownState_ = FeederState::Stopped;
+
+    options.onPicture = [this, session](const uint8_t* yuy2, int width, int height, int stride) {
+        if (session == session_) OnPicture(yuy2, width, height, stride);
+    };
+    feeder_.Start(options, [this, session](const FeederStatus& status) {
+        QMetaObject::invokeMethod(this, [this, session, status] {
+            if (session == session_) OnStatus(status);
+        }, Qt::QueuedConnection);
+    });
+    SetIcons();
+    ShowStatus(true);
+    UpdatePreview();
+}
+
+void MainWindow::StopSending() {
+    ++session_;
+    feeder_.Stop();
+    SetWindowDisplayAffinity(reinterpret_cast<HWND>(winId()), WDA_NONE);
+    sending_ = false;
+    lastStatus_ = FeederStatus{};
+    shownState_ = FeederState::Stopped;
+    SetIcons();
+    ShowStatus(true);
+    UpdatePreview();
+}
+
+void MainWindow::OnStatus(const FeederStatus& status) {
+    if (!sending_) return;
+    // Announce when the state changes, and when the first app starts or the last one stops using the camera.
+    const bool changed = status.state != shownState_ || status.minimized != lastStatus_.minimized ||
+                         (status.consumers > 0) != (lastStatus_.consumers > 0);
+    lastStatus_ = status;
+    shownState_ = status.state;
+    if (status.state == FeederState::AlreadyRunning) {
+        feeder_.Stop();
+        const std::wstring message = DescribeStatus();
+        sending_ = false;
+        SetIcons();
+        SayStatus(message);
+        UpdatePreview();
+        return;
+    }
+    // A closed window ends the sharing: the user chooses again and presses Start.
+    if (status.state == FeederState::CameraMissing && sendingKind_ == SourceKind::Window) {
+        StopSending();
+        SayStatus(text_->statusWindowGone);
+        return;
+    }
+    ShowStatus(changed);  // announce changes of state, not the picture count every two seconds
+    if (changed) UpdatePreview();
+}
+
+// Engine thread: shrink the picture to the preview's size; skip it while the last one is still on its way.
+void MainWindow::OnPicture(const uint8_t* yuy2, int width, int height, int stride) {
+    int wantWidth = 0, wantHeight = 0;
+    {
+        std::lock_guard<std::mutex> hold(pictureLock_);
+        if (picturePending_ || pictureWidth_ <= 0 || pictureHeight_ <= 0) return;
+        picturePending_ = true;
+        wantWidth = pictureWidth_;
+        wantHeight = pictureHeight_;
+    }
+    QImage image(wantWidth, wantHeight, QImage::Format_RGB32);
+    const bool ok = !image.isNull() && FitYuy2ToBgra(yuy2, width, height, stride, image.bits(), wantWidth, wantHeight);
+    const unsigned session = session_.load();
+    QMetaObject::invokeMethod(this, [this, image, ok, session] {
+        {
+            std::lock_guard<std::mutex> hold(pictureLock_);
+            picturePending_ = false;
+        }
+        if (ok && session == session_ && PreviewWanted()) preview_->SetPicture(image);
+    }, Qt::QueuedConnection);
+}
+
+// ------------------------------------------------------------------------------------------ preview and status
+
+// The preview is looked at only when its tab is the open one and the window can be seen.
+bool MainWindow::PreviewWanted() const {
+    return sending_ && settings_.showPreview && tabs_->currentIndex() == 0 && isVisible() && !isMinimized();
+}
+
+std::wstring MainWindow::PreviewCaption() const {
+    const Strings& t = *text_;
+    if (!settings_.showPreview) return t.previewOff;
+    if (!sending_) return t.previewStopped;
+    if (lastStatus_.state != FeederState::Streaming) return t.previewWaiting;
+    wchar_t buffer[600];
+    swprintf_s(buffer, t.previewShowing, lastStatus_.camera.c_str());
+    return buffer;
+}
+
+// Decides whether the camera is wanted for the preview and refreshes the preview area.
+void MainWindow::UpdatePreview() {
+    const bool wanted = PreviewWanted();
+    {
+        const qreal ratio = preview_->devicePixelRatioF();
+        std::lock_guard<std::mutex> hold(pictureLock_);
+        pictureWidth_ = wanted ? qRound(preview_->width() * ratio) : 0;
+        pictureHeight_ = wanted ? qRound(preview_->height() * ratio) : 0;
+    }
+    feeder_.SetPreview(wanted);
+    // Never leave an old picture up once the camera is closed.
+    if (!wanted || lastStatus_.state != FeederState::Streaming) preview_->SetPicture(QImage());
+    preview_->SetCaption(T(PreviewCaption()));
+}
+
+std::wstring MainWindow::DescribeStatus() const {
+    const Strings& t = *text_;
+    if (!installed_) return t.statusNotInstalled;
+    const FeederStatus& s = lastStatus_;
+    wchar_t buffer[600];
+    const bool camera = sendingKind_ == SourceKind::Camera;
+    const bool network = sendingKind_ == SourceKind::Network;
+    switch (sending_ ? s.state : FeederState::Stopped) {
+        case FeederState::Waiting:
+            // A network camera that is wanted (preview or a viewer) but has no picture yet is connecting.
+            if (network && PreviewWanted()) return t.statusConnecting;
+            return camera || network ? t.statusWaiting : t.statusWaitingScreen;
+        case FeederState::Streaming: {
+            if (s.minimized) return t.statusMinimized;
+            if (s.consumers <= 0) {  // on only for the preview
+                swprintf_s(buffer, t.statusPreviewOnly, s.camera.c_str(), s.width, s.height);
+                return buffer;
+            }
+            swprintf_s(buffer, t.statusStreaming, s.camera.c_str(), s.width, s.height);
+            std::wstring out = buffer;
+            if (s.picturesPerSecond > 0) {
+                swprintf_s(buffer, t.statusRate, s.picturesPerSecond);
+                out += buffer;
+            }
+            return out;
+        }
+        case FeederState::CameraProblem:
+            if (network) return t.statusNetworkProblem;
+            swprintf_s(buffer, camera ? t.statusProblem : t.statusCaptureProblem, static_cast<unsigned>(s.error));
+            return buffer;
+        case FeederState::CameraMissing: return camera ? t.statusMissing : t.statusWindowGone;
+        case FeederState::AlreadyRunning: return t.statusAlreadyRunning;
+        case FeederState::Stopped: break;
+    }
+    if (combo_->count() == 0) return t.statusNoCamera;
+    return t.statusStopped;
+}
+
+// One or two words for the state, shown after "Status:" (never colour alone).
+const wchar_t* MainWindow::StateWord() const {
+    const Strings& t = *text_;
+    if (!installed_) return t.stateProblem;
+    if (!sending_) return t.stateStopped;
+    switch (lastStatus_.state) {
+        case FeederState::Waiting: return t.stateReady;
+        case FeederState::Streaming: return lastStatus_.consumers > 0 ? t.stateSending : t.statePreview;
+        case FeederState::Stopped: return t.stateStopped;
+        default: return t.stateProblem;
+    }
+}
+
+void MainWindow::SayStatus(const std::wstring& message) {
+    const Strings& t = *text_;
+    const wchar_t* word = StateWord();
+    // The dot only repeats what the word next to it says.
+    const char* color = word == t.stateSending                               ? "#1f9d55"
+                        : (word == t.stateReady || word == t.statePreview)   ? "#d98a0b"
+                        : word == t.stateProblem                             ? "#d13438"
+                                                                             : "#9aa4b4";
+    dot_->setStyleSheet(QString("background: %1; border-radius: 6px;").arg(color));
+    stateWord_->setText(Plain(t.statusLabel) + " " + T(word));
+    status_->setText(T(message));
+    status_->setAccessibleName(Plain(t.statusLabel) + " " + status_->text());
+    if (tray_) tray_->setToolTip("Tumon: " + T(message));
+    start_->setText(T(sending_ ? t.stop : t.start));
+    start_->setEnabled(sending_ || (installed_ && combo_->count() > 0));
+}
+
+void MainWindow::ShowStatus(bool announce) {
+    SayStatus(DescribeStatus());
+    if (announce) {
+        QAccessibleAnnouncementEvent event(this, status_->text());
+        QAccessible::updateAccessibility(&event);
+    }
+}
+
+// ------------------------------------------------------------------------------------------ window
+
+void MainWindow::ShowAndRaise() {
+    setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
+    SetForegroundWindow(reinterpret_cast<HWND>(winId()));
+}
+
+void MainWindow::Quit() {
+    quitting_ = true;
+    sending_ = false;
+    ++session_;
+    feeder_.Stop();
+    if (tray_) tray_->hide();
+    QApplication::quit();
+}
+
+// Closing hides to the notification area; Exit quits.
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (quitting_ || !tray_ || qApp->isSavingSession()) {
+        QWidget::closeEvent(event);
+        if (!quitting_) Quit();
+        return;
+    }
+    event->ignore();
+    hide();
+    if (!settings_.trayHintShown) {
+        tray_->showMessage(T(text_->stillRunningTitle), T(text_->stillRunningText), QSystemTrayIcon::Information);
+        settings_.trayHintShown = true;
+        SaveSettings(settings_);
+    }
+}
+
+void MainWindow::keyPressEvent(QKeyEvent* event) {
+    if (event->key() == Qt::Key_Escape) {
+        close();
+        return;
+    }
+    QWidget::keyPressEvent(event);
+}
+
+// Shown, hidden, resized, minimized or restored: look again once Qt has finished changing the window.
+void MainWindow::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    QTimer::singleShot(0, this, [this] { UpdatePreview(); });
+}
+void MainWindow::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    QTimer::singleShot(0, this, [this] { UpdatePreview(); });
+    combo_->setFocus();  // the tabs come first in the Tab order, but the source is what people change
+}
+void MainWindow::hideEvent(QHideEvent* event) {
+    QWidget::hideEvent(event);
+    QTimer::singleShot(0, this, [this] { UpdatePreview(); });
+}
+void MainWindow::changeEvent(QEvent* event) {
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange) QTimer::singleShot(0, this, [this] { UpdatePreview(); });
+}
+
+bool MainWindow::nativeEvent(const QByteArray& type, void* message, qintptr* result) {
+    const MSG* msg = static_cast<MSG*>(message);
+    if (msg->message == ShowMessageId()) {
+        ShowAndRaise();
+        return true;
+    }
+    // High contrast turned on or off.
+    if (msg->message == WM_SYSCOLORCHANGE) QTimer::singleShot(0, this, [this] { ApplyThemeChoice(); });
+    return QWidget::nativeEvent(type, message, result);
+}
+
+}  // namespace tumon::ui

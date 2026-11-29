@@ -20,7 +20,7 @@ reports (does it show up in your app?) and accessibility feedback.
 
 ## Standards
 
-- **Languages:** native parts in C++17 (CMake), app in Python 3.10+ (PySide6). Details in
+- **Languages:** C++17 and CMake throughout; the app uses Qt Widgets. Details in
   [docs/building.md](docs/building.md).
 - **Strings:** English and Bahasa Indonesia together.
 - **Accessibility:** keyboard path and accessible name for every control

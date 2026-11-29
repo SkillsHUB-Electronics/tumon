@@ -1,0 +1,155 @@
+// Tumon's window: header, tabs (Video, Guide, Settings, About), the source and the Start button, and the status; also
+// the notification-area icon. The engine (cpp/src/feeder) runs on its own thread.
+#pragma once
+
+#include <windows.h>
+
+#include <QWidget>
+
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "../src/feeder/camera_feeder.h"
+#include "settings.h"
+#include "strings.h"
+
+class QAction;
+class QCheckBox;
+class QComboBox;
+class QLabel;
+class QMenu;
+class QPlainTextEdit;
+class QPushButton;
+class QRadioButton;
+class QStackedWidget;
+class QSystemTrayIcon;
+class QTabBar;
+
+namespace tumon::ui {
+
+class Header;
+class Preview;
+
+// The registered message a second start sends so that the first one shows its window.
+UINT ShowMessageId();
+
+class MainWindow : public QWidget {
+public:
+    explicit MainWindow(const Settings& settings);
+    ~MainWindow() override;
+
+    // Starts sending if the user asked for that when Tumon opens (cameras and a configured network camera only).
+    void AutoStart();
+    void ShowAndRaise();
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
+    void changeEvent(QEvent* event) override;
+    bool nativeEvent(const QByteArray& type, void* message, qintptr* result) override;
+
+private:
+    // One entry of the source list.
+    struct Source {
+        SourceKind kind = SourceKind::Camera;
+        std::wstring label;   // shown in the list
+        std::wstring device;  // screens: the device name to remember
+        HMONITOR monitor = nullptr;
+        HWND window = nullptr;
+    };
+
+    void Build();
+    QWidget* BuildSourceCard();
+    QWidget* BuildVideoPage();
+    QWidget* BuildGuidePage();
+    QWidget* BuildSettingsPage();
+    QWidget* BuildAboutPage();
+    void BuildTray();
+    void FillTrayMenu();
+
+    void Retranslate();
+    void ApplyThemeChoice();
+    void SetIcons();
+
+    void RefreshSources();
+    const Source* SelectedSource() const;
+    void RememberSource(const Source& source);
+    void SourceChosen();
+    bool EditNetworkCamera();
+
+    void StartSending();
+    void StopSending();
+    void OnStatus(const FeederStatus& status);
+    void OnPicture(const uint8_t* yuy2, int width, int height, int stride);
+
+    bool PreviewWanted() const;
+    void UpdatePreview();
+    std::wstring DescribeStatus() const;
+    std::wstring PreviewCaption() const;
+    const wchar_t* StateWord() const;
+    void ShowStatus(bool announce);
+    void SayStatus(const std::wstring& message);
+    void Quit();
+
+    Settings settings_;
+    const Strings* text_ = &kEnglish;
+    CameraFeeder feeder_;
+    std::vector<Source> sources_;
+    FeederStatus lastStatus_;
+    FeederState shownState_ = FeederState::Stopped;
+    SourceKind sendingKind_ = SourceKind::Camera;
+    std::atomic<unsigned> session_{0};  // status and pictures of an earlier Start are ignored
+    bool installed_ = true;
+    bool sending_ = false;
+    bool quitting_ = false;
+
+    std::mutex pictureLock_;
+    int pictureWidth_ = 0;  // pixels wanted for the preview, 0 when not wanted
+    int pictureHeight_ = 0;
+    bool picturePending_ = false;
+
+    Header* header_ = nullptr;
+    QTabBar* tabs_ = nullptr;
+    QStackedWidget* pages_ = nullptr;
+    QLabel* cameraIcon_ = nullptr;
+    QLabel* sourceLabel_ = nullptr;
+    QComboBox* combo_ = nullptr;
+    QPushButton* network_ = nullptr;
+    QPushButton* refresh_ = nullptr;
+    QPushButton* start_ = nullptr;
+    QLabel* previewIcon_ = nullptr;
+    QLabel* previewLabel_ = nullptr;
+    QCheckBox* showPreview_ = nullptr;
+    Preview* preview_ = nullptr;
+    QLabel* stepTitle_[4] = {};
+    QLabel* stepText_[4] = {};
+    QLabel* tipsTitle_ = nullptr;
+    QLabel* tips_ = nullptr;
+    QPushButton* trouble_ = nullptr;
+    QLabel* general_ = nullptr;
+    QLabel* languageLabel_ = nullptr;
+    QComboBox* language_ = nullptr;
+    QLabel* themeLabel_ = nullptr;
+    QRadioButton* themeButton_[3] = {};
+    QLabel* background_ = nullptr;
+    QCheckBox* autoStart_ = nullptr;
+    QCheckBox* runAtLogin_ = nullptr;
+    QLabel* closeNote_ = nullptr;
+    QPushButton* exit_ = nullptr;
+    QLabel* aboutLabel_ = nullptr;
+    QPlainTextEdit* about_ = nullptr;
+    QPushButton* link_[3] = {};
+    QLabel* dot_ = nullptr;
+    QLabel* stateWord_ = nullptr;
+    QLabel* status_ = nullptr;
+
+    QSystemTrayIcon* tray_ = nullptr;
+    QMenu* trayMenu_ = nullptr;
+};
+
+}  // namespace tumon::ui

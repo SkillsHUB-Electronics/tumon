@@ -43,6 +43,17 @@ Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 Source: "{#BuildDir}\Tumon.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\tumon_source.dll"; DestDir: "{app}"; Flags: ignoreversion regserver 64bit
 Source: "{#BuildDir}\tumon_vcam_ctl.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Qt (LGPL v3), used by Tumon.exe only, and the Visual C++ runtime it needs. Listed so that a build without them
+; fails here. The licence texts come from Qt's source package (docs\releasing.md).
+Source: "{#BuildDir}\Qt6Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\Qt6Gui.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\Qt6Widgets.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\platforms\qwindows.dll"; DestDir: "{app}\platforms"; Flags: ignoreversion
+Source: "{#BuildDir}\styles\qmodernwindowsstyle.dll"; DestDir: "{app}\styles"; Flags: ignoreversion
+Source: "{#BuildDir}\msvcp140*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\vcruntime140*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\qt\LGPL-3.0-only.txt"; DestDir: "{app}"; DestName: "Qt-LICENSE-LGPL-3.0.txt"; Flags: ignoreversion
+Source: "..\qt\GPL-3.0-only.txt"; DestDir: "{app}"; DestName: "Qt-LICENSE-GPL-3.0.txt"; Flags: ignoreversion
 ; FFmpeg (LGPL) for network cameras, used by Tumon.exe only. Listed by name so a build without it fails here.
 Source: "{#BuildDir}\avutil-61.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\avcodec-63.dll"; DestDir: "{app}"; Flags: ignoreversion

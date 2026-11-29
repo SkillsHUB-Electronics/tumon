@@ -8,28 +8,21 @@ All notable changes to Tumon are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
-- **New look**, from the maintainer's sketch and the sister project Tapis: a header with the logo, a row of tabs of its
-  own (**Video**, **Guide**, **Settings**, **About**; room for more), the source card, a wide preview that shows the
-  camera's idle artwork while nothing is sent, and a status card with a dot and a word for the state. In the source
-  card the list and the network camera's button have one size, and Refresh and Start are as tall as both; the network
-  button is greyed out unless that camera is chosen. The TeamTalk instructions moved to the *Guide* tab. *Exit* is on
-  *Settings*.
-- **Theme:** *Light* (default), *Dark* or *System* on the *Settings* tab. The controls are still standard Windows
-  controls; the app paints them (`cpp/app/paint.cpp`), and with high contrast Windows draws them itself. In the dark
-  theme the lists and scroll bars use theme names that Microsoft does not document, and the tray menu and message
-  boxes stay light.
-- **The window can be resized and maximized** (never smaller than before): the preview, text boxes, source list and
-  buttons use the extra room.
-- Changing tabs no longer shows half-drawn pages in a large window. Recording the screen during ten changes with the
-  window maximized: before, 8 showed an in-between picture and settling took about 300 ms; after, none and about 50 ms.
-- Buttons and tabs are drawn off screen first and the tab control's own hover animation is off, to stop them blinking
-  under the pointer (built and tests pass; not yet confirmed with a mouse).
-- **Tray menu** can choose the source and open *Settings*. A screen or window chosen there still needs *Start*.
-- **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources; the *About* tab lists the shortcuts.
-- The preview now also releases the camera while another tab than *Video* is open.
-- Built and the tests pass. On each tab the Tab-key order was listed and every control reported a name and role
-  through MSAA (the tab strip itself has none; its tabs do). **Not yet checked: with a screen reader, high contrast,
-  200% text size, the tray menu, or sending with the new window.**
+- **The app is now built with Qt Widgets** (C++), replacing the plain Win32 window
+  ([ADR 0005](docs/decisions/0005-qt-widgets-app.md)). Same functions, new look: header, tabs **Video**, **Guide**,
+  **Settings** and **About**, a source card, a wide preview that shows the camera's idle artwork while nothing is sent,
+  and a status card with a dot and a word for the state. The window can be resized and maximized.
+- **Theme:** *Light* (default), *Dark* or *System*. With Windows high contrast the app's colours are dropped.
+- The TeamTalk instructions are on the *Guide* tab. In the source card the network camera's button is greyed out unless
+  that camera is chosen. *Exit* is on *Settings*; the tray menu can choose the source and open *Settings*.
+- **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources, Esc hides the window.
+- The preview releases the camera while another tab than *Video* is open.
+- Qt (LGPL v3) and the Visual C++ runtime now ship with the app; the installer script lists them. **The installer does
+  not compile until Qt's licence texts are in `packaging/qt`.**
+- Checked on one PC: the seven tests; on each tab UI Automation lists the controls with names; recording ten tab changes
+  maximized shows no half-drawn frame; Start, preview, leaving and returning to the *Video* tab, and Stop work with the
+  local test camera `tools/rtsp_test_server.py`. **Not yet checked: a real camera, screen or window in this app,
+  TeamTalk, the tray menu, a screen reader, high contrast, 200% text size, and a clean build in CI.**
 
 ### Verified
 - `v0.3.0` published as a GitHub pre-release (2026-11-29, on the maintainer's instruction), tag on the merge commit,

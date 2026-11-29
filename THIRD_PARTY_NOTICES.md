@@ -18,6 +18,15 @@ What Tumon ships from others, and what it only learned from.
 
 Copyright in FFmpeg belongs to its authors; Tumon is not affiliated with the FFmpeg project.
 
+From the version after 0.3.0 the app also ships:
+
+| Component | Version | License | How it is used |
+|---|---|---|---|
+| [Qt](https://www.qt.io) (`Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll` and the `platforms` and `styles` plugins) | 6.12.1 | LGPL v3 | The app's window. Official `qtbase` binaries, unchanged and linked dynamically, so the DLLs can be replaced. The LGPL v3 and GPL v3 texts are installed beside the app, and Qt's source is offered with each release that ships it. |
+| Microsoft Visual C++ runtime (`msvcp140*.dll`, `vcruntime140*.dll`) | from the build tools | Microsoft's redistributable terms | Needed by Qt and the app. |
+
+Copyright in Qt belongs to The Qt Company Ltd. and other contributors; Tumon is not affiliated with them.
+
 ## Trademarks
 
 Iriun, OBS, SplitCam, TeamTalk, BearWare.dk, Microsoft, Windows and Media Foundation are trademarks of
