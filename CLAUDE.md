@@ -42,7 +42,7 @@ Key facts that are easy to miss:
   to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.6.0
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
-  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (eleven, with `pip`, `mnemonics`, `version_compare` and `effects`). Built: camera source DLL, tools, app,
+  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (thirteen with `TUMON_AI_DIR`, among them `pip`, `mnemonics`, `effects`, `background` and `segmenter`). Built: camera source DLL, tools, app,
   installer. The app has a preview: it holds the camera
   open only while Start is on, the window is visible, its *Video* tab is open (from 0.4.0) and *Show preview* is ticked.
   The window (maintainer's sketch): header, tab row (Video, Guide, Settings, About), source card,
@@ -61,9 +61,13 @@ Key facts that are easy to miss:
 - **Update notice (released in 0.6.0):** off by default; `cpp/app/update_check.*` asks GitHub for the latest release
   with WinHTTP and only opens the release page (never an address from the answer). `TUMON_PRETEND_VERSION` tries the
   notice.
+- **Background effects (stage B, not yet released):** `cpp/src/feeder/background.*` and `segmenter.*`; ONNX Runtime
+  and the model come from `packaging/ai/get-ai.ps1` (`TUMON_AI_DIR`). The runtime is loaded by hand from the program
+  folder with `ORT_DISABLE_TELEMETRY=1` (its official builds send telemetry). Never send an unprocessed picture when
+  a background is chosen. See ADR 0006. The mask is refined with a guided filter; *Remove my background* (Presentation
+  tab) draws only the person. The maintainer reported blur, edges and the cut-out as good with a real camera.
 - **Effects stage A (released in 0.6.0):** `cpp/src/feeder/effects.*` (mirror, flip, turn, zoom, colour, name label)
-  and *Pause video* (closes the source, sends a cover). Background blur and virtual background (stage B) are not
-  built: choose a segmentation model and runtime, checking the licence, and ask before downloading anything.
+  and *Pause video* (closes the source, sends a cover).
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
   `assets/idle`, prepared by `tools/make_idle.py` (the spinner position constants there and in `idle_screen.cpp` must
   match). Colour bars are only the fallback if the artwork cannot be loaded.

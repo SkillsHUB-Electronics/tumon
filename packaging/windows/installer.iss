@@ -62,6 +62,15 @@ Source: "{#BuildDir}\avcodec-63.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\avformat-63.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\swscale-10.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\FFmpeg-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+; Background effects: ONNX Runtime (MIT, loaded by Tumon.exe only when used) and the person segmentation model
+; (MediaPipe, Apache 2.0). Listed by name so a build without them fails here.
+Source: "{#BuildDir}\onnxruntime.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\selfie_segmentation_landscape.onnx"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\ONNXRuntime-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\ONNXRuntime-ThirdPartyNotices.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\ai\Apache-2.0.txt"; DestDir: "{app}"; DestName: "Model-LICENSE-Apache-2.0.txt"; Flags: ignoreversion
+; JPEG pictures as a virtual background.
+Source: "{#BuildDir}\imageformats\qjpeg.dll"; DestDir: "{app}\imageformats"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\PRIVACY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion

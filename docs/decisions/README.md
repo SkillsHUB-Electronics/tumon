@@ -10,6 +10,7 @@ never deleted; a changed decision gets a new record that supersedes the old one.
 | [0003](0003-screen-and-window-sources.md) | Screens and windows are video sources, captured with Windows.Graphics.Capture | Accepted |
 | [0004](0004-rtsp-with-ffmpeg.md) | Network (RTSP) cameras through FFmpeg, built as LGPL DLLs | Accepted |
 | [0005](0005-qt-widgets-app.md) | Build the app with Qt Widgets (C++) | Accepted |
+| [0006](0006-onnx-runtime-for-segmentation.md) | Run person segmentation with a bundled ONNX Runtime | Accepted |
 
 ## Template
 

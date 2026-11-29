@@ -17,6 +17,10 @@ sends data anywhere.*
   screen; it is not saved or sent anywhere.
 - **Presentation mode (from 0.5.0).** If you turn it on, your camera is also on while a screen, window or network
   picture is sent or previewed, and its picture appears in a corner of what others see. It is never saved.
+- **Background effects (next version).** To find you in the picture, a small model runs **on your PC** with
+  Microsoft's ONNX Runtime, which is installed with Tumon and loaded only when a background effect is chosen. No
+  picture or result leaves the PC. The runtime's own telemetry, which its official builds have on, is switched off
+  by Tumon before the runtime starts. A picture you choose as background is only read from your disk.
 - **Pause video (from 0.6.0).** While paused, Tumon closes the camera or screen and sends a still picture instead.
 - **Screen and window sharing (from 0.3.0).** When you choose a screen or window and press *Start*,
   everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever

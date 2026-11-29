@@ -26,4 +26,10 @@ InsetRect PlaceInset(int width, int height, int cameraWidth, int cameraHeight, C
 bool DrawInset(uint8_t* main, int width, int height, int stride, const uint8_t* camera, int cameraWidth, int cameraHeight,
                int cameraStride, Corner corner, InsetSize size);
 
+// Draws only the person: `alpha` (cameraWidth x cameraHeight, 0 to 255) says how much of each camera pixel to take.
+// No frame and no box. In the bottom corners the picture stands on the lower edge, so that a head and shoulders do
+// not float. Returns false (and changes nothing) for bad arguments.
+bool DrawCutout(uint8_t* main, int width, int height, int stride, const uint8_t* camera, const uint8_t* alpha,
+                int cameraWidth, int cameraHeight, int cameraStride, Corner corner, InsetSize size);
+
 }  // namespace tumon

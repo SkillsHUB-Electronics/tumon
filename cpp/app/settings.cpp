@@ -98,6 +98,7 @@ Settings LoadSettings() {
     s.showPreview = ReadBool(key, L"ShowPreview", s.showPreview);
     s.presentation = ReadBool(key, L"Presentation", s.presentation);
     s.insetCamera = ReadString(key, L"InsetCamera", s.insetCamera);
+    s.insetCutout = ReadBool(key, L"InsetCutout", s.insetCutout);
     s.insetCorner = ReadNumber(key, L"InsetCorner", s.insetCorner, 3);
     s.insetSize = ReadNumber(key, L"InsetSize", s.insetSize, 2);
     s.checkUpdates = ReadBool(key, L"CheckUpdates", s.checkUpdates);
@@ -114,6 +115,8 @@ Settings LoadSettings() {
     s.effects.warmth = ReadSigned(key, L"Warmth");
     s.effects.lowLight = ReadBool(key, L"LowLight", false);
     s.videoLabel = ReadString(key, L"VideoLabel", s.videoLabel);
+    s.background = ReadNumber(key, L"Background", s.background, 7);
+    s.backgroundPicture = ReadString(key, L"BackgroundPicture", s.backgroundPicture);
     RegCloseKey(key);
     return s;
 }
@@ -134,6 +137,7 @@ void SaveSettings(const Settings& s) {
     WriteBool(key, L"ShowPreview", s.showPreview);
     WriteBool(key, L"Presentation", s.presentation);
     WriteString(key, L"InsetCamera", s.insetCamera);
+    WriteBool(key, L"InsetCutout", s.insetCutout);
     WriteNumber(key, L"InsetCorner", s.insetCorner);
     WriteNumber(key, L"InsetSize", s.insetSize);
     WriteBool(key, L"CheckUpdates", s.checkUpdates);
@@ -149,6 +153,8 @@ void SaveSettings(const Settings& s) {
     WriteSigned(key, L"Warmth", s.effects.warmth);
     WriteBool(key, L"LowLight", s.effects.lowLight);
     WriteString(key, L"VideoLabel", s.videoLabel);
+    WriteNumber(key, L"Background", s.background);
+    WriteString(key, L"BackgroundPicture", s.backgroundPicture);
     RegCloseKey(key);
 }
 

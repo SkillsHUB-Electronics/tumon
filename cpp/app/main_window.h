@@ -4,6 +4,7 @@
 
 #include <windows.h>
 
+#include <QImage>
 #include <QWidget>
 
 #include <atomic>
@@ -158,6 +159,7 @@ private:
     QCheckBox* insetEnable_ = nullptr;
     QLabel* insetCameraLabel_ = nullptr;
     QComboBox* insetCamera_ = nullptr;
+    QCheckBox* insetCutout_ = nullptr;
     QLabel* insetCornerLabel_ = nullptr;
     QRadioButton* corner_[4] = {};
     QLabel* insetSizeLabel_ = nullptr;
@@ -205,6 +207,11 @@ private:
     QLineEdit* name_ = nullptr;
     QPushButton* reset_ = nullptr;
     QLabel* effectsHint_ = nullptr;
+    QLabel* backgroundLabel_ = nullptr;
+    QComboBox* background_choice_ = nullptr;
+    QPushButton* choosePicture_ = nullptr;
+    std::wstring pictureLoaded_;  // the path the next two belong to
+    std::vector<uint8_t> picturePixels_;  // YUY2 1280x720, empty if the file cannot be read
     QPushButton* pause_ = nullptr;
     bool paused_ = false;  // never remembered: a restart starts unpaused and stopped
     QLabel* dot_ = nullptr;

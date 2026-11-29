@@ -42,10 +42,23 @@ jobs:
       - name: Get Qt
         if: steps.qt.outputs.cache-hit != 'true'
         run: ./packaging/qt/get-qt.ps1 -Destination C:\qt-tumon
+      # ONNX Runtime (MIT) and the segmentation model for background effects, pinned and checked by get-ai.ps1.
+      - name: Cache ONNX Runtime and the model
+        id: ai
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\ai-tumon\bin
+            C:\ai-tumon\include
+            C:\ai-tumon\licenses
+          key: ai-${{ hashFiles('packaging/ai/get-ai.ps1') }}
+      - name: Get ONNX Runtime and the model
+        if: steps.ai.outputs.cache-hit != 'true'
+        run: ./packaging/ai/get-ai.ps1 -Destination C:\ai-tumon
       - name: Configure
         run: >
           cmake -S cpp -B build -A x64 -DTUMON_FFMPEG_DIR=C:/ffmpeg-tumon/installed/x64-windows-tumon
-          -DCMAKE_PREFIX_PATH=C:/qt-tumon/6.12.1
+          -DCMAKE_PREFIX_PATH=C:/qt-tumon/6.12.1 -DTUMON_AI_DIR=C:/ai-tumon
       - name: Build (camera DLL, app, tools, tests)
         run: cmake --build build --config Release
       # Unit tests plus source_selftest, which loads the camera DLL and reads frames through Media Foundation

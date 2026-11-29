@@ -45,6 +45,12 @@ report LGPL with no `--enable-gpl` or `--enable-nonfree` ([ADR 0004](decisions/0
 3. Say in the release notes that Qt (LGPL v3) is included, where its source is, and that the DLLs can be replaced
    ([ADR 0005](decisions/0005-qt-widgets-app.md)).
 
+## Background effects (releases that ship ONNX Runtime and the model)
+
+1. Configure with `TUMON_AI_DIR` set (`packaging/ai/get-ai.ps1`; versions and SHA-256 are pinned there).
+2. With a background effect running, check that Tumon makes no network connection (the runtime's telemetry must stay
+   off), and keep `THIRD_PARTY_NOTICES.md` and `PRIVACY.md` true.
+
 ## Checklist for the first release
 
 - Install on a Windows 11 PC that never had Tumon; start Tumon; choose a camera; see it in TeamTalk.

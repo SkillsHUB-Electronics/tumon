@@ -131,6 +131,15 @@ struct Strings {
     const wchar_t* statusPaused;
     const wchar_t* statePaused;
     const wchar_t* coverText;
+
+    const wchar_t* backgroundLabel;
+    const wchar_t* backgrounds[8];  // none, slight blur, strong blur, navy, grey, green, white, picture
+    const wchar_t* choosePicture;
+    const wchar_t* pictureFilter;
+    const wchar_t* noPicture;          // the picture choice without a readable picture
+    const wchar_t* backgroundProblem;  // added to the status
+    const wchar_t* insetCutout;
+    const wchar_t* cutoutProblem;      // added to the status
 };
 
 inline const Strings kEnglish = {
@@ -264,12 +273,22 @@ inline const Strings kEnglish = {
     L"Brighten dar&k rooms",
     L"Na&me on the video:",
     L"Reset eff&ects",
-    L"Mirror, turn, zoom and colour change camera pictures, as others see them. The name is drawn on screens too.",
+    L"These change camera pictures, as others see them. Only the name is also drawn on screens.",
     L"Pause vi&deo",
     L"Resume vi&deo",
     L"Video is paused: others see a still picture, and your camera or screen is not read.",
     L"Paused",
     L"Video paused",
+
+    L"&Background:",
+    {L"No change", L"Slight blur", L"Strong blur", L"Navy colour", L"Grey colour", L"Green colour", L"White colour",
+     L"A picture of mine"},
+    L"Choose &picture...",
+    L"Pictures (*.png *.jpg *.jpeg *.bmp)",
+    L" No picture can be read, so the background is blurred. Choose a picture on the Effects tab.",
+    L" The person cannot be found, so the whole camera picture is blurred.",
+    L"Remove my &background",
+    L" The person cannot be found, so your camera is left out.",
 };
 
 inline const Strings kIndonesian = {
@@ -403,12 +422,22 @@ inline const Strings kIndonesian = {
     L"Terangkan ruangan &gelap",
     L"Nama di vide&o:",
     L"Setel ulang e&fek",
-    L"Cermin, putar, zoom, dan warna mengubah gambar kamera, seperti yang dilihat orang lain. Nama juga tampil di layar.",
+    L"Ini mengubah gambar kamera, seperti yang dilihat orang lain. Hanya nama yang juga tampil di layar.",
     L"Je&da video",
     L"Lanjutkan vi&deo",
     L"Video dijeda: orang lain melihat gambar diam, dan kamera atau layar Anda tidak dibaca.",
     L"Dijeda",
     L"Video dijeda",
+
+    L"&Latar:",
+    {L"Tanpa perubahan", L"Blur ringan", L"Blur kuat", L"Warna biru tua", L"Warna abu-abu", L"Warna hijau",
+     L"Warna putih", L"Gambar saya"},
+    L"Pilih g&ambar...",
+    L"Gambar (*.png *.jpg *.jpeg *.bmp)",
+    L" Gambar tidak dapat dibaca, jadi latar diburamkan. Pilih gambar di tab Efek.",
+    L" Orangnya tidak dapat ditemukan, jadi seluruh gambar kamera diburamkan.",
+    L"Hapus &latar saya",
+    L" Orangnya tidak dapat ditemukan, jadi kamera Anda tidak ditampilkan.",
 };
 
 }  // namespace tumon
