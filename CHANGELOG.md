@@ -7,6 +7,11 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+Released as a normal release on the maintainer's instruction; the installer is not code-signed. Known limitations are in
+[the release notes](docs/release-notes/v0.4.0.md).
+
 ### Changed
 - **The app is now built with Qt Widgets** (C++), replacing the plain Win32 window
   ([ADR 0005](docs/decisions/0005-qt-widgets-app.md)). Same functions, new look: header, tabs **Video**, **Guide**,
@@ -17,8 +22,8 @@ All notable changes to Tumon are listed here. The format follows
   that camera is chosen. *Exit* is on *Settings*; the tray menu can choose the source and open *Settings*.
 - **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources, Esc hides the window.
 - The preview releases the camera while another tab than *Video* is open.
-- Qt (LGPL v3) and the Visual C++ runtime now ship with the app; the installer script lists them. **The installer does
-  not compile until Qt's licence texts are in `packaging/qt`.**
+- Qt (LGPL v3) and the Visual C++ runtime now ship with the app, with Qt's licence texts and its list of third-party
+  parts.
 - Checked on one PC: the seven tests; on each tab UI Automation lists the controls with names; recording ten tab changes
   maximized shows no half-drawn frame; Start, preview, leaving and returning to the *Video* tab, and Stop work with the
   local test camera `tools/rtsp_test_server.py`. **Not yet checked: a real camera, screen or window in this app,
@@ -299,7 +304,8 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SkillsHUB-Electronics/tumon/releases/tag/v0.1.0

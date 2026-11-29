@@ -8,8 +8,8 @@
    in TeamTalk, uninstall, check it is gone. Record anything unexpected in the changelog.
 5. **Publish a GitHub release** with tag `vX.Y.Z` on `main`, title `Tumon vX.Y.Z`, and the changelog
    section as the notes (in English). Releases are published by a maintainer, not by agents.
-6. **Code signing** is not set up yet. Until it is, releases stay marked *pre-release* and their notes say the
-   installer is unsigned.
+6. **Code signing** is not set up yet; release notes say the installer is unsigned. Releases up to 0.3.0 were marked
+   *pre-release*. From 0.4.0 the maintainer chose to publish normal releases; decide each time.
 
 ## Building the installer
 
@@ -56,5 +56,5 @@ report LGPL with no `--enable-gpl` or `--enable-nonfree` ([ADR 0004](decisions/0
 ## Versioning
 
 [Semantic Versioning](https://semver.org/): a new feature or visible change bumps the minor version (0.1.0 → 0.2.0), a
-fix bumps the patch version (0.2.0 → 0.2.1). 1.0.0 will mark the end of the preview. Published releases are listed on
+fix bumps the patch version (0.2.0 → 0.2.1). 1.0.0 will mark the end of the early versions. Published releases are listed on
 the [releases page](https://github.com/SkillsHUB-Electronics/tumon/releases).

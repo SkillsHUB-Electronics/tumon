@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(tumon VERSION 0.3.0 LANGUAGES CXX RC)
+project(tumon VERSION 0.4.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -117,6 +117,11 @@ if(Qt6_FOUND)
     include(InstallRequiredSystemLibraries)
     add_custom_command(TARGET tumon POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} $<TARGET_FILE_DIR:tumon>
+        VERBATIM)
+    # Qt's own list of the third-party parts inside it, with their notices; installed beside the app.
+    add_custom_command(TARGET tumon POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../sbom/qtbase-${Qt6_VERSION}.spdx"
+                "$<TARGET_FILE_DIR:tumon>/Qt-components.spdx"
         VERBATIM)
     message(STATUS "App: on (Qt ${Qt6_VERSION})")
 else()

@@ -7,6 +7,7 @@
 | [Accessibility](accessibility.md) | Contributors | Keyboard and screen-reader requirements, how to test |
 | [Troubleshooting](troubleshooting.md) | Users | Camera not listed, black picture, uninstall |
 | [Releasing](releasing.md) | Maintainers | Version bump, changelog, GitHub release |
+| [Release notes 0.4.0](release-notes/v0.4.0.md) | Users, maintainers | New window (Qt), tabs, themes; known limitations |
 | [Release notes 0.3.0](release-notes/v0.3.0.md) | Users, maintainers | Preview, screen and window sharing, network cameras; known limitations |
 | [Release notes 0.2.0](release-notes/v0.2.0.md) | Users, maintainers | The logo picture when no source is running; known limitations |
 | [Release notes 0.1.0](release-notes/v0.1.0.md) | Users, maintainers | The first preview release: how to use it and known limitations |

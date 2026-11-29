@@ -31,9 +31,9 @@
   <a href="https://github.com/SkillsHUB-Electronics/tumon/releases"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-0f62c9?style=for-the-badge&logo=windows&logoColor=white" height="40"></a>
 </p>
 
-> **Early preview.** Tried on one Windows 11 PC with TeamTalk 5.23 and its built-in camera. The installer is **not
-> code-signed**. Read the [known limitations](docs/release-notes/v0.3.0.md#known-limitations) first.
-> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.3.0.md#bahasa-indonesia).
+> **Early version.** Tried on one Windows 11 PC with TeamTalk 5.23 and its built-in camera. The installer is **not
+> code-signed**. Read the [known limitations](docs/release-notes/v0.4.0.md#known-limitations) first.
+> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.4.0.md#bahasa-indonesia).
 
 <p align="center">
   <a href="#a-tour">A tour</a> ·
@@ -51,7 +51,7 @@
 
 <table>
 <tr>
-<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a header with the Tumon logo; a row of tabs, Video, Guide, Settings and About; a card with a camera icon labelled Video source, the list showing Surface Camera Front with a greyed Network camera settings button under it, a Refresh list button and a large blue Start button; a wide preview showing the Tumon logo artwork with the words Press Start to see the picture, and a Show preview check box; at the bottom a status card saying Stopped" width="100%"><p align="center"><sub><b>The app.</b> Choose a source, press Start. The TeamTalk settings are on the <i>Guide</i> tab, where a screen reader can read them. This look (Qt) is in the next version; 0.3.0 has the same functions in one panel.</sub></p></td>
+<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a header with the Tumon logo; a row of tabs, Video, Guide, Settings and About; a card with a camera icon labelled Video source, the list showing Surface Camera Front with a greyed Network camera settings button under it, a Refresh list button and a large blue Start button; a wide preview showing the Tumon logo artwork with the words Press Start to see the picture, and a Show preview check box; at the bottom a status card saying Stopped" width="100%"><p align="center"><sub><b>The app.</b> Choose a source, press Start. The TeamTalk settings are on the <i>Guide</i> tab, where a screen reader can read them.</sub></p></td>
 <td width="58%" valign="top"><img src="docs/images/camera-idle.png" alt="The picture Tumon Camera shows with no source: the Tumon logo and the words Virtual Camera on a light blue background, with a turning circle underneath" width="100%"><p align="center"><sub><b>No source yet.</b> The logo with a turning circle, so the other side can tell the video is alive.</sub></p></td>
 </tr>
 </table>
@@ -91,7 +91,7 @@ Details for each release are in the [changelog](CHANGELOG.md); what comes next i
 ## Install
 
 1. Download **`Tumon-Setup-<version>.exe`** from the [releases page](https://github.com/SkillsHUB-Electronics/tumon/releases).
-2. Run it (administrator). The preview is not code-signed, so Windows SmartScreen may warn: compare the file's
+2. Run it (administrator). The installer is not code-signed, so Windows SmartScreen may warn: compare the file's
    SHA-256 with the one on the release page, then choose *More info* and *Run anyway*.
 3. Open **Tumon**, choose a source, press **Start**.
 4. In TeamTalk, *Preferences › Video Capture*: device **Tumon Camera**, **640x480, FPS 30**, image format **YUY2**.
@@ -135,7 +135,7 @@ More in [docs/architecture.md](docs/architecture.md) and the [documentation inde
 
 ## Roadmap
 
-Tumon is an **early preview**. Ideas being worked on or considered include testing USB webcams and more PCs, a
+Tumon is an **early version**. Ideas being worked on or considered include testing USB webcams and more PCs, a
 code-signed installer, limiting who can send pictures to the camera, simple effects (flip, crop, brightness) and a
 phone as a camera. Details: [ROADMAP.md](ROADMAP.md).
 
@@ -148,7 +148,7 @@ problems privately as described in [SECURITY.md](SECURITY.md). Everyone taking p
 
 ## License, privacy and credits
 
-Tumon's source code is under the [MIT License](LICENSE). Releases from 0.3.0 include FFmpeg (LGPL 2.1 or later) as separate DLLs; the next version also includes Qt (LGPL v3). Copyright (c) 2026 SkillsHUB Electronics. The camera follows
+Tumon's source code is under the [MIT License](LICENSE). Releases from 0.3.0 include FFmpeg (LGPL 2.1 or later) as separate DLLs; from 0.4.0 they also include Qt (LGPL v3). Copyright (c) 2026 SkillsHUB Electronics. The camera follows
 the pattern shown by Simon Mourier's MIT-licensed VCamSample; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The [privacy policy](PRIVACY.md) explains what happens to your video.
 

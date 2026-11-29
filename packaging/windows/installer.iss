@@ -9,7 +9,7 @@
 #ifndef BuildDir
   #define BuildDir "..\..\cpp\build\Release"
 #endif
-#define AppVersion "0.3.0"
+#define AppVersion "0.4.0"
 
 [Setup]
 AppId={{585A3B91-543E-4E6B-A372-AF5326F5738A}
@@ -54,6 +54,8 @@ Source: "{#BuildDir}\msvcp140*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\vcruntime140*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\qt\LGPL-3.0-only.txt"; DestDir: "{app}"; DestName: "Qt-LICENSE-LGPL-3.0.txt"; Flags: ignoreversion
 Source: "..\qt\GPL-3.0-only.txt"; DestDir: "{app}"; DestName: "Qt-LICENSE-GPL-3.0.txt"; Flags: ignoreversion
+; The third-party parts inside Qt and their notices.
+Source: "{#BuildDir}\Qt-components.spdx"; DestDir: "{app}"; Flags: ignoreversion
 ; FFmpeg (LGPL) for network cameras, used by Tumon.exe only. Listed by name so a build without it fails here.
 Source: "{#BuildDir}\avutil-61.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\avcodec-63.dll"; DestDir: "{app}"; Flags: ignoreversion
