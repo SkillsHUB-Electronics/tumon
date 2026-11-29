@@ -42,7 +42,7 @@ Key facts that are easy to miss:
   to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.5.1
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
-  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (nine, with `pip` and `mnemonics`). Built: camera source DLL, tools, app,
+  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (ten, with `pip`, `mnemonics` and `version_compare`). Built: camera source DLL, tools, app,
   installer. The app has a preview: it holds the camera
   open only while Start is on, the window is visible, its *Video* tab is open (from 0.4.0) and *Show preview* is ticked.
   The window (maintainer's sketch): header, tab row (Video, Guide, Settings, About), source card,
@@ -58,6 +58,9 @@ Key facts that are easy to miss:
 - **Presentation mode (released in 0.5.0):** its own tab; over a screen, window or network source a second camera is
   drawn into a corner (`cpp/src/feeder/pip.*`, read on its own thread, on only while the main source is, never keeps an
   old picture). The maintainer confirmed it with a real camera and in TeamTalk; CPU use is not measured.
+- **Update notice (not yet released):** off by default; `cpp/app/update_check.*` asks GitHub for the latest release
+  with WinHTTP and only opens the release page (never an address from the answer). `TUMON_PRETEND_VERSION` tries the
+  notice. Effects (background blur, virtual background, mirror, rotate) are requested next and not built.
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
   `assets/idle`, prepared by `tools/make_idle.py` (the spinner position constants there and in `idle_screen.cpp` must
   match). Colour bars are only the fallback if the artwork cannot be loaded.

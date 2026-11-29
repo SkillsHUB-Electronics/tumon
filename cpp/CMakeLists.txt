@@ -94,9 +94,9 @@ set_target_properties(tumon_feeder_core tumon_feeder tumon_capture_test tumon_rt
 find_package(Qt6 6.8 QUIET COMPONENTS Widgets)
 if(Qt6_FOUND)
     add_executable(tumon WIN32 app/main.cpp app/main_window.cpp app/theme.cpp app/widgets.cpp app/settings.cpp
-                   app/text_scale.cpp
+                   app/text_scale.cpp app/update_check.cpp
                    app/tumon.rc src/source/yuy2_scaler.cpp)
-    target_link_libraries(tumon PRIVATE tumon_feeder_core Qt6::Widgets shell32 user32 crypt32 dwmapi)
+    target_link_libraries(tumon PRIVATE tumon_feeder_core Qt6::Widgets shell32 user32 crypt32 dwmapi winhttp)
     # The manifest is embedded by tumon.rc, so the linker must not add its own.
     set_target_properties(tumon PROPERTIES OUTPUT_NAME "Tumon" LINK_FLAGS "/MANIFEST:NO" AUTORCC ON
                           MSVC_RUNTIME_LIBRARY "${TUMON_DYNAMIC_CRT}")
@@ -153,6 +153,9 @@ add_test(NAME pip COMMAND test_pip)
 
 add_executable(test_mnemonics tests/test_mnemonics.cpp)
 add_test(NAME mnemonics COMMAND test_mnemonics)
+
+add_executable(test_version_compare tests/test_version_compare.cpp)
+add_test(NAME version_compare COMMAND test_version_compare)
 
 add_executable(test_idle_screen tests/test_idle_screen.cpp src/source/idle_screen.cpp)
 add_test(NAME idle_screen COMMAND test_idle_screen)

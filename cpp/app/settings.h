@@ -24,6 +24,8 @@ struct Settings {
     int insetCorner = 3;  // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     int insetSize = 1;    // 0 small, 1 medium, 2 large
     bool showPreview = true;             // show the camera picture in the window while sending
+    bool checkUpdates = false;           // ask GitHub for a newer release when Tumon opens
+    std::wstring skippedVersion;         // "X.Y.Z" the user chose not to be told about again
 };
 
 Settings LoadSettings();
