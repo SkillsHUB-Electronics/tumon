@@ -75,6 +75,10 @@ void WriteSecret(HKEY key, const wchar_t* name, const std::wstring& secret) {
     LocalFree(out.pbData);
 }
 
+// -100..100 is stored as 0..200.
+int ReadSigned(HKEY key, const wchar_t* name) { return ReadNumber(key, name, 100, 200) - 100; }
+void WriteSigned(HKEY key, const wchar_t* name, int value) { WriteNumber(key, name, value + 100); }
+
 }  // namespace
 
 Settings LoadSettings() {
@@ -98,6 +102,18 @@ Settings LoadSettings() {
     s.insetSize = ReadNumber(key, L"InsetSize", s.insetSize, 2);
     s.checkUpdates = ReadBool(key, L"CheckUpdates", s.checkUpdates);
     s.skippedVersion = ReadString(key, L"SkippedVersion", s.skippedVersion);
+    s.effects.mirror = ReadBool(key, L"Mirror", false);
+    s.effects.flip = ReadBool(key, L"Flip", false);
+    s.effects.rotate = ReadNumber(key, L"Rotate", 0, 3) * 90;
+    s.effects.zoom = ReadNumber(key, L"Zoom", 100, 300);
+    if (s.effects.zoom < 100) s.effects.zoom = 100;
+    s.effects.panX = ReadSigned(key, L"PanX");
+    s.effects.panY = ReadSigned(key, L"PanY");
+    s.effects.brightness = ReadSigned(key, L"Brightness");
+    s.effects.contrast = ReadSigned(key, L"Contrast");
+    s.effects.warmth = ReadSigned(key, L"Warmth");
+    s.effects.lowLight = ReadBool(key, L"LowLight", false);
+    s.videoLabel = ReadString(key, L"VideoLabel", s.videoLabel);
     RegCloseKey(key);
     return s;
 }
@@ -122,6 +138,17 @@ void SaveSettings(const Settings& s) {
     WriteNumber(key, L"InsetSize", s.insetSize);
     WriteBool(key, L"CheckUpdates", s.checkUpdates);
     WriteString(key, L"SkippedVersion", s.skippedVersion);
+    WriteBool(key, L"Mirror", s.effects.mirror);
+    WriteBool(key, L"Flip", s.effects.flip);
+    WriteNumber(key, L"Rotate", s.effects.rotate / 90);
+    WriteNumber(key, L"Zoom", s.effects.zoom);
+    WriteSigned(key, L"PanX", s.effects.panX);
+    WriteSigned(key, L"PanY", s.effects.panY);
+    WriteSigned(key, L"Brightness", s.effects.brightness);
+    WriteSigned(key, L"Contrast", s.effects.contrast);
+    WriteSigned(key, L"Warmth", s.effects.warmth);
+    WriteBool(key, L"LowLight", s.effects.lowLight);
+    WriteString(key, L"VideoLabel", s.videoLabel);
     RegCloseKey(key);
 }
 

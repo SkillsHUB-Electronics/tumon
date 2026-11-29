@@ -116,6 +116,21 @@ struct Strings {
     const wchar_t* updateDownload;
     const wchar_t* updateSkip;
     const wchar_t* updateLater;
+
+    const wchar_t* tabEffects;
+    const wchar_t* mirror;
+    const wchar_t* flip;
+    const wchar_t* rotateLabel;
+    const wchar_t* sliders[6];  // zoom, left-right, up-down, brightness, contrast, warmth
+    const wchar_t* lowLight;
+    const wchar_t* nameLabel;
+    const wchar_t* resetEffects;
+    const wchar_t* effectsHint;
+    const wchar_t* pause;
+    const wchar_t* resume;
+    const wchar_t* statusPaused;
+    const wchar_t* statePaused;
+    const wchar_t* coverText;
 };
 
 inline const Strings kEnglish = {
@@ -240,6 +255,21 @@ inline const Strings kEnglish = {
     L"&Download",
     L"&Skip this version",
     L"&Later",
+
+    L"Effects",
+    L"M&irror",
+    L"&Flip upside down",
+    L"Turn:",
+    {L"Zoom", L"Move left or right", L"Move up or down", L"Brightness", L"Contrast", L"Warmth"},
+    L"Brighten dar&k rooms",
+    L"Na&me on the video:",
+    L"Reset eff&ects",
+    L"Mirror, turn, zoom and colour change camera pictures, as others see them. The name is drawn on screens too.",
+    L"Pause vi&deo",
+    L"Resume vi&deo",
+    L"Video is paused: others see a still picture, and your camera or screen is not read.",
+    L"Paused",
+    L"Video paused",
 };
 
 inline const Strings kIndonesian = {
@@ -364,6 +394,21 @@ inline const Strings kIndonesian = {
     L"&Unduh",
     L"&Lewati versi ini",
     L"&Nanti saja",
+
+    L"Efek",
+    L"&Cermin",
+    L"&Balik atas-bawah",
+    L"Putar:",
+    {L"Zoom", L"Geser kiri atau kanan", L"Geser atas atau bawah", L"Kecerahan", L"Kontras", L"Kehangatan warna"},
+    L"Terangkan ruangan &gelap",
+    L"Nama di vide&o:",
+    L"Setel ulang e&fek",
+    L"Cermin, putar, zoom, dan warna mengubah gambar kamera, seperti yang dilihat orang lain. Nama juga tampil di layar.",
+    L"Je&da video",
+    L"Lanjutkan vi&deo",
+    L"Video dijeda: orang lain melihat gambar diam, dan kamera atau layar Anda tidak dibaca.",
+    L"Dijeda",
+    L"Video dijeda",
 };
 
 }  // namespace tumon

@@ -3,6 +3,8 @@
 
 #include <string>
 
+#include "../src/feeder/effects.h"
+
 namespace tumon {
 
 struct Settings {
@@ -26,6 +28,8 @@ struct Settings {
     bool showPreview = true;             // show the camera picture in the window while sending
     bool checkUpdates = false;           // ask GitHub for a newer release when Tumon opens
     std::wstring skippedVersion;         // "X.Y.Z" the user chose not to be told about again
+    Effects effects;                     // mirror, turn, zoom and colour for camera pictures
+    std::wstring videoLabel;             // a name drawn on the video, or empty
 };
 
 Settings LoadSettings();

@@ -52,7 +52,7 @@ target_link_libraries(tumon_vcam_ctl PRIVATE mfplat mf mfuuid mfsensorgroup ole3
 
 # The feeder engine, shared by the app and the console tool.
 add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/feeder/screen_capture.cpp src/feeder/bgra_fit.cpp
-            src/feeder/pip.cpp
+            src/feeder/pip.cpp src/feeder/effects.cpp
             src/feeder/rtsp_source.cpp src/feeder/rtsp_url.cpp
             src/source/frame_generator.cpp src/channel/frame_channel.cpp)
 target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32 user32 d3d11 dwmapi windowsapp)
@@ -156,6 +156,9 @@ add_test(NAME mnemonics COMMAND test_mnemonics)
 
 add_executable(test_version_compare tests/test_version_compare.cpp)
 add_test(NAME version_compare COMMAND test_version_compare)
+
+add_executable(test_effects tests/test_effects.cpp src/feeder/effects.cpp)
+add_test(NAME effects COMMAND test_effects)
 
 add_executable(test_idle_screen tests/test_idle_screen.cpp src/source/idle_screen.cpp)
 add_test(NAME idle_screen COMMAND test_idle_screen)
