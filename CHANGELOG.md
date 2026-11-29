@@ -7,15 +7,22 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
+Presentation mode. Installer: `Tumon-Setup-0.5.0.exe` (not code-signed). See
+[the release notes](docs/release-notes/v0.5.0.md).
+
 ### Added
 - **Presentation mode** (new *Presentation* tab): while sending a screen, a window or a network camera, your camera can
   be drawn into a corner, as meeting programs show a presenter. Choose the camera, one of four corners and one of three
   sizes; the corner and size can be changed while sending. The small camera is read on its own thread and is on only
   while the main source is; if it cannot be used, only the main picture is sent and the status says so.
   `tumon_feeder` has `--inset NAME`. New unit test `pip` (places, frame, averaging). The user reported that the camera
-  shows correctly in the corner; **not yet confirmed in TeamTalk.**
+  shows correctly in the corner.
 
 ### Verified
+- The 0.5.0 installer was installed over 0.4.0 on the build PC (the 21 compared program files match the build); the
+  user reported that it works well, including in TeamTalk. Processor use was not measured.
 - `v0.4.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge commit,
   with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the local files.
 - The published installer is the file installed on the build PC (the 21 compared program files match the build). Before
@@ -320,7 +327,8 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.1.0...v0.2.0

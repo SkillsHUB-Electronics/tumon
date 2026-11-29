@@ -32,8 +32,8 @@
 </p>
 
 > **Early version.** Tried on one Windows 11 PC with TeamTalk 5.23 and its built-in camera. The installer is **not
-> code-signed**. Read the [known limitations](docs/release-notes/v0.4.0.md#known-limitations) first.
-> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.4.0.md#bahasa-indonesia).
+> code-signed**. Read the [known limitations](docs/release-notes/v0.5.0.md#known-limitations) first.
+> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.5.0.md#bahasa-indonesia).
 
 <p align="center">
   <a href="#a-tour">A tour</a> ·
@@ -82,7 +82,7 @@ in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision i
 | **Virtual camera** | "Tumon Camera" as a permanent Windows camera; YUY2, NV12, RGB32 and I420 at 320x240, 640x480 and 1280x720, 30 fps |
 | **Sources** | A laptop camera (USB webcams are not yet tested), a screen, an application window, or a network (RTSP) camera (not yet tried with a real one) |
 | **Picture** | Fitted into the chosen size without stretching |
-| **Presentation mode** | Your camera in a chosen corner over a screen, window or network picture (in the source code; not yet in a release) |
+| **Presentation mode** | Your camera in a chosen corner over a screen, window or network picture (from 0.5.0) |
 | **App** | Source list, preview, Start and Stop, tray icon, start sending on open, open at sign-in |
 | **Interface** | English and Bahasa Indonesia; not yet tried by a screen-reader user |
 | **TeamTalk** | Listed by TeamTalk 5.23, resolution list filled, video received by a second PC |

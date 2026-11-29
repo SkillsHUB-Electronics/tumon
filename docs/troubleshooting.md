@@ -28,7 +28,7 @@
   video size and bitrate in TeamTalk.
 - No sound: Tumon sends pictures only.
 
-## Presentation mode: no camera in the corner (next version)
+## Presentation mode: no camera in the corner (from 0.5.0)
 
 - The small picture appears only over a **screen, window or network camera** chosen in *Video source*, not over another
   camera.

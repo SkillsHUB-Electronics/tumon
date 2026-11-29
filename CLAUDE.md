@@ -55,9 +55,9 @@ Key facts that are easy to miss:
   `packaging/ffmpeg`, built to `%USERPROFILE%\deps\tumon-ffmpeg`, set `TUMON_FFMPEG_DIR`; releases must attach FFmpeg's
   source). Tested only with `tools/rtsp_test_server.py`, not yet with the maintainer's Tapo camera. Other programs and AI will later **control** Tumon (like `tapisctl`),
   not send pictures (maintainer's decision, 2026-11-29).
-- **Presentation mode (not yet released):** its own tab; over a screen, window or network source a second camera is
+- **Presentation mode (0.5.0, prepared, not yet published):** its own tab; over a screen, window or network source a second camera is
   drawn into a corner (`cpp/src/feeder/pip.*`, read on its own thread, on only while the main source is, never keeps an
-  old picture). The maintainer confirmed the corner picture with a real camera; TeamTalk and CPU use are not checked.
+  old picture). The maintainer confirmed it with a real camera and in TeamTalk; CPU use is not measured.
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
   `assets/idle`, prepared by `tools/make_idle.py` (the spinner position constants there and in `idle_screen.cpp` must
   match). Colour bars are only the fallback if the artwork cannot be loaded.
