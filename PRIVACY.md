@@ -1,6 +1,6 @@
 # Privacy
 
-*For Tumon 0.6.0, which sends nothing off the PC by itself (it can connect to a network camera you set up, and can check for updates if
+*For Tumon 0.7.0, which sends nothing off the PC by itself (it can connect to a network camera you set up, and can check for updates if
 you turn that on, both below). This page is updated before any version that
 sends data anywhere.*
 
@@ -17,7 +17,7 @@ sends data anywhere.*
   screen; it is not saved or sent anywhere.
 - **Presentation mode (from 0.5.0).** If you turn it on, your camera is also on while a screen, window or network
   picture is sent or previewed, and its picture appears in a corner of what others see. It is never saved.
-- **Background effects (next version).** To find you in the picture, a small model runs **on your PC** with
+- **Background effects (from 0.7.0).** To find you in the picture, a small model runs **on your PC** with
   Microsoft's ONNX Runtime, which is installed with Tumon and loaded only when a background effect is chosen. No
   picture or result leaves the PC. The runtime's own telemetry, which its official builds have on, is switched off
   by Tumon before the runtime starts. A picture you choose as background is only read from your disk.

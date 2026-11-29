@@ -3,5 +3,5 @@
 
 #define IDI_TUMON 101  // the app icon (tumon.ico, made by tools/make_icon.py)
 
-#define TUMON_VERSION_STRING "0.6.0"
-#define TUMON_VERSION_RC 0,6,0,0
+#define TUMON_VERSION_STRING "0.7.0"
+#define TUMON_VERSION_RC 0,7,0,0

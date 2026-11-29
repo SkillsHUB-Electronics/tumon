@@ -9,7 +9,7 @@
 #ifndef BuildDir
   #define BuildDir "..\..\cpp\build\Release"
 #endif
-#define AppVersion "0.6.0"
+#define AppVersion "0.7.0"
 
 [Setup]
 AppId={{585A3B91-543E-4E6B-A372-AF5326F5738A}

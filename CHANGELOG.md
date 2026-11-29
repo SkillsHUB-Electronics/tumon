@@ -7,6 +7,11 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-29
+
+Background effects. Installer: `Tumon-Setup-0.7.0.exe` (not code-signed). See
+[the release notes](docs/release-notes/v0.7.0.md).
+
 ### Added
 - **Backgrounds** (*Effects* tab): slight or strong blur, a plain colour, or your own picture behind you, for camera
   and network pictures and the small camera of presentation mode. The person is found on the PC by MediaPipe Selfie
@@ -24,6 +29,9 @@ All notable changes to Tumon are listed here. The format follows
   then reported it good.
 
 ### Verified
+- The 0.7.0 installer was installed on the build PC (the 26 compared program files match the build, including the
+  runtime and the model); the user reported that it works well. The network check was made earlier with a build
+  copy, not with the installed one.
 - `v0.6.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the
   local files, and GitHub's "latest release" (what the update notice reads) names `v0.6.0`.
@@ -400,7 +408,8 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.4.0...v0.5.0
