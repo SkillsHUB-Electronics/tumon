@@ -1,6 +1,8 @@
 #include "widgets.h"
 
+#include <QEvent>
 #include <QHBoxLayout>
+#include <QLayout>
 #include <QPainter>
 #include <QPainterPath>
 #include <QVBoxLayout>
@@ -32,9 +34,63 @@ QIcon Glyph(char16_t code, const QColor& normal, const QColor& chosen) {
     return icon;
 }
 
+ReadableLabel::ReadableLabel() {
+    setWordWrap(true);
+    setTextFormat(Qt::PlainText);
+    setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    setFocusPolicy(Qt::TabFocus);  // after the line above, which would also take focus from a mouse click
+    setContentsMargins(4, 2, 4, 2);  // room for the outline
+}
+
+void ReadableLabel::paintEvent(QPaintEvent* event) {
+    QLabel::paintEvent(event);
+    if (!hasFocus()) return;
+    QPainter p(this);
+    p.setPen(QPen(palette().color(QPalette::WindowText), 2, Qt::DotLine));
+    p.drawRect(rect().adjusted(1, 1, -1, -1));
+}
+
+void ReadableLabel::focusInEvent(QFocusEvent* event) {
+    QLabel::focusInEvent(event);
+    update();
+}
+
+void ReadableLabel::focusOutEvent(QFocusEvent* event) {
+    QLabel::focusOutEvent(event);
+    update();
+}
+
+FitScroll::FitScroll(QWidget* contents) {
+    setFrameShape(QFrame::NoFrame);
+    setFocusPolicy(Qt::NoFocus);  // not a Tab stop; it follows the focused control by itself
+    setWidget(contents);
+    contents->installEventFilter(this);
+}
+
+void FitScroll::Fit() {
+    QWidget* contents = widget();
+    if (!contents || !contents->layout()) return;
+    const QSize least = contents->minimumSizeHint();
+    const int width = qMax(viewport()->width(), least.width());
+    int height = least.height();
+    if (contents->layout()->hasHeightForWidth()) height = qMax(height, contents->layout()->minimumHeightForWidth(width));
+    contents->resize(width, qMax(viewport()->height(), height));
+}
+
+void FitScroll::resizeEvent(QResizeEvent* event) {
+    QScrollArea::resizeEvent(event);
+    Fit();
+}
+
+bool FitScroll::eventFilter(QObject* watched, QEvent* event) {
+    const bool result = QScrollArea::eventFilter(watched, event);
+    if (watched == widget() && event->type() == QEvent::LayoutRequest) Fit();
+    return result;
+}
+
 Header::Header() : title_(new QLabel("Tumon")), subtitle_(new QLabel) {
     auto* row = new QHBoxLayout(this);
-    row->setContentsMargins(16, 10, 16, 10);
+    row->setContentsMargins(16, 12, 16, 12);  // 68 high with the logo
     row->setSpacing(10);
     auto* logo = new QLabel;
     QPixmap picture = QPixmap(":/art/logo.png").scaled(88, 88, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -49,7 +105,6 @@ Header::Header() : title_(new QLabel("Tumon")), subtitle_(new QLabel) {
     row->addWidget(logo);
     row->addLayout(texts);
     row->addStretch(1);
-    setMinimumHeight(68);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 }
 

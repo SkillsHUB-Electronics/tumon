@@ -5,6 +5,7 @@
 #include <QIcon>
 #include <QImage>
 #include <QLabel>
+#include <QScrollArea>
 #include <QWidget>
 
 namespace tumon::ui {
@@ -23,6 +24,32 @@ inline constexpr char16_t kGlyphPower = 0xE7E8;
 
 // An icon in `normal`, and in `chosen` for the selected tab.
 QIcon Glyph(char16_t code, const QColor& normal, const QColor& chosen);
+
+// Text that can be reached with Tab and read. While it has the keyboard focus it has a dotted outline, in every theme
+// and in high contrast.
+class ReadableLabel : public QLabel {
+public:
+    ReadableLabel();
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void focusInEvent(QFocusEvent* event) override;
+    void focusOutEvent(QFocusEvent* event) override;
+};
+
+// Holds the window's contents, for large text on a small screen. Scroll bars appear only when the window is smaller
+// than the contents can be (QScrollArea by itself scrolls as soon as they are below their preferred size).
+class FitScroll : public QScrollArea {
+public:
+    explicit FitScroll(QWidget* contents);
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    void Fit();
+};
 
 class Header : public QWidget {
 public:

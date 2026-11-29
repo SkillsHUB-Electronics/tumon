@@ -27,6 +27,15 @@ requirements from the first version. They are acceptance criteria, not polish.
 - Accessibility Insights for Windows to inspect the UI Automation tree.
 - Ask blind TeamTalk users to try each milestone build; their reports outrank feature requests.
 
+## Checked so far (development build after 0.5.0, one PC)
+
+- Tab order on all five pages has no trap; every focusable control has a name and a role in UI Automation.
+- Arrow keys in the radio groups; focus outlines in the light theme; text contrast of both themes (computed).
+- Large text at 200 %, simulated with the environment variable `TUMON_TEXT_SCALE=200` (the Windows setting itself
+  was not changed, so following a change while running is not yet tried).
+- **Not yet checked:** what Narrator, NVDA or JAWS actually say, status announcements, high-contrast themes, the
+  network camera dialog, the tray menu and the installer.
+
 ## Known risks
 
 - Qt's accessibility support is good but custom-drawn widgets (spectrum-style plots, sliders) need

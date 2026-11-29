@@ -111,7 +111,7 @@ inline const Strings kEnglish = {
     L"&Start",
     L"S&top",
     L"S&tatus:",
-    L"Start sending when &Tumon opens",
+    L"Start sending when Tum&on opens",
     L"Open Tumon when I sign in to &Windows",
     L"&Language:",
     L"Same as Windows",
@@ -183,9 +183,9 @@ inline const Strings kEnglish = {
     L"FFmpeg (LGPL 2.1 or later) is included for network cameras.",
     L"Keyboard:\r\nAlt with an underlined letter chooses a control.\r\nCtrl+Tab and Ctrl+Shift+Tab change the tab."
     L"\r\nF5 reloads the list of sources.\r\nEsc hides the window.",
-    L"&Releases page",
+    L"R&eleases page",
     L"&Privacy policy",
-    L"Third-party &notices",
+    L"Third-part&y notices",
     L"Guide",
     L"Step %d",
     {L"In TeamTalk open Preferences, then Video Capture.",
@@ -294,7 +294,7 @@ inline const Strings kIndonesian = {
     L"FFmpeg (LGPL 2.1 atau lebih baru) disertakan untuk kamera jaringan.",
     L"Keyboard:\r\nAlt dan huruf bergaris bawah memilih kontrol.\r\nCtrl+Tab dan Ctrl+Shift+Tab pindah tab."
     L"\r\nF5 memuat ulang daftar sumber.\r\nEsc menyembunyikan jendela.",
-    L"&Halaman rilis",
+    L"Halaman &rilis",
     L"Kebijakan &privasi",
     L"&Lisensi pihak ketiga",
     L"Panduan",
@@ -314,7 +314,7 @@ inline const Strings kIndonesian = {
     L"Sistem",
 
     L"Presentasi",
-    L"Tampilkan ka&mera saya di pojok",
+    L"&Tampilkan kamera saya di pojok",
     L"K&amera di pojok:",
     L"Pojok:",
     {L"Kiri atas", L"Kanan atas", L"Kiri bawah", L"Kanan bawah"},

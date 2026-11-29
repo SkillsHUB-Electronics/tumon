@@ -20,6 +20,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScreen>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QStyleHints>
@@ -35,6 +36,7 @@
 #include "../src/feeder/screen_capture.h"
 #include "../src/source/yuy2_scaler.h"
 #include "resource.h"
+#include "text_scale.h"
 #include "theme.h"
 #include "widgets.h"
 
@@ -75,13 +77,17 @@ QLabel* Heading() {
 }
 
 // Text that keyboard and screen-reader users can reach and read.
-QLabel* Readable() {
-    auto* label = new QLabel;
-    label->setWordWrap(true);
-    label->setTextFormat(Qt::PlainText);
-    label->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
-    label->setFocusPolicy(Qt::StrongFocus);
-    return label;
+QLabel* Readable() { return new ReadableLabel; }
+
+// A group of radio buttons is one stop for the Tab key, on the chosen one; the arrow keys then move and choose.
+void TabToChosen(QButtonGroup* group) {
+    auto follow = [group] {
+        for (QAbstractButton* button : group->buttons()) button->setFocusPolicy(button->isChecked() ? Qt::TabFocus : Qt::NoFocus);
+    };
+    QObject::connect(group, &QButtonGroup::idToggled, group, [follow](int, bool checked) {
+        if (checked) follow();
+    });
+    follow();
 }
 
 }  // namespace
@@ -98,12 +104,32 @@ MainWindow::MainWindow(const Settings& settings) : settings_(settings) {
     ApplyThemeChoice();
     RefreshSources();
     Retranslate();
-    resize(800, 640);
+    FitTextSize();
+    const QSize room = screen()->availableGeometry().size() - QSize(16, 48);
+    resize((QSizeF(800, 640) * TextScale()).toSize().boundedTo(room));
     winId();  // the native window exists even when starting hidden, so a second start can reach it
     // Follow Windows when it switches between light and dark.
     connect(qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
         if (settings_.theme == L"system") QTimer::singleShot(0, this, [this] { SetIcons(); ApplyThemeChoice(); });
     });
+    // Follow the Windows text size. The event arrives on another thread.
+    QPointer<MainWindow> self(this);
+    WatchTextScale([self] {
+        QMetaObject::invokeMethod(qApp, [self] {
+            if (!self) return;
+            self->ApplyThemeChoice();
+            self->FitTextSize();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void MainWindow::FitTextSize() {
+    const int circle = qRound(26 * TextScale());
+    for (QLabel* number : stepNumber_) number->setFixedSize(circle, circle);
+    // As small as the contents, but never larger than the screen: beyond that the scroll bars appear.
+    content_->layout()->activate();
+    const QSize room = screen()->availableGeometry().size() - QSize(16, 48);
+    setMinimumSize(content_->minimumSizeHint().boundedTo(room));
 }
 
 MainWindow::~MainWindow() {
@@ -117,7 +143,13 @@ void MainWindow::Build() {
     setObjectName("page");
     setAttribute(Qt::WA_StyledBackground);
     setWindowTitle("Tumon");
-    auto* all = new QVBoxLayout(this);
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    content_ = new QWidget;
+    content_->setObjectName("page");
+    content_->setAttribute(Qt::WA_StyledBackground);
+    auto* all = new QVBoxLayout(content_);
+    outer->addWidget(new FitScroll(content_));
     all->setContentsMargins(0, 0, 0, 12);
     all->setSpacing(8);
     all->addWidget(header_ = new Header);
@@ -166,6 +198,7 @@ void MainWindow::Build() {
     // users, who need it, and not after clicking.
     tabs_->setFocusPolicy(Qt::TabFocus);
     for (QAbstractButton* button : findChildren<QAbstractButton*>()) button->setFocusPolicy(Qt::TabFocus);
+    for (QButtonGroup* group : findChildren<QButtonGroup*>()) TabToChosen(group);
     auto changeTab = [this](int step) { tabs_->setCurrentIndex((tabs_->currentIndex() + step + kTabs) % kTabs); };
     connect(new QShortcut(QKeySequence("Ctrl+Tab"), this), &QShortcut::activated, this, [changeTab] { changeTab(1); });
     connect(new QShortcut(QKeySequence("Ctrl+Shift+Tab"), this), &QShortcut::activated, this, [changeTab] { changeTab(-1); });
@@ -364,7 +397,7 @@ QWidget* MainWindow::BuildGuidePage() {
         auto* number = new QLabel(QString::number(i + 1));
         number->setObjectName("number");
         number->setAlignment(Qt::AlignCenter);
-        number->setFixedSize(26, 26);
+        stepNumber_[i] = number;
         auto* texts = new QVBoxLayout;
         texts->setSpacing(2);
         stepTitle_[i] = Heading();
