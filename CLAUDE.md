@@ -37,14 +37,15 @@ Key facts that are easy to miss:
 - **Stack:** everything is C++17 + CMake. The app is native Win32 (`cpp/app`, [ADR 0002](docs/decisions/0002-native-win32-app.md),
   the user chose this over the earlier Python + PySide6 plan), the feeder engine is `cpp/src/feeder` (shared with the
   console tool), the installer is Inno Setup (`packaging/windows/installer.iss`; compiled; install, upgrade and uninstall
-  verified on the author's PC, unsigned). **v0.1.0 and v0.2.0 are published as GitHub pre-releases** (2026-11-28,
-  each with the maintainer's explicit approval; every later release needs their approval again). The published 0.2.0
-  installer file had not been install-tested when it was published (see the CHANGELOG). CI
-  (`.github/workflows/ci.yml`) builds on Windows and runs the CTest tests (seven in the working tree). Built: camera source DLL, tools, app,
-  installer. The app has a preview (not yet released): it holds the camera
+  verified on the author's PC, unsigned). **v0.1.0, v0.2.0 and v0.3.0 are published as GitHub pre-releases** (2026-11-28
+  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.3.0
+  installer is the file that was installed on the build PC; releases that ship FFmpeg must attach its source
+  ([releasing](docs/releasing.md)). CI
+  (`.github/workflows/ci.yml`) builds on Windows and runs the seven CTest tests. Built: camera source DLL, tools, app,
+  installer. The app has a preview: it holds the camera
   open only while Start is on, the window is visible and *Show preview* is ticked. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
   tables in `cpp/app/strings.h` (English and Bahasa Indonesia).
-- **Sources (not yet released):** camera, screen or window ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)
+- **Sources (released in 0.3.0):** camera, screen or window ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)
   lists the privacy rules: never share by itself, switching or a closed window stops sending, titles not saved).
   Network (RTSP) cameras use FFmpeg 9.1 LGPL DLLs ([ADR 0004](docs/decisions/0004-rtsp-with-ffmpeg.md); build recipe in
   `packaging/ffmpeg`, built to `%USERPROFILE%\deps\tumon-ffmpeg`, set `TUMON_FFMPEG_DIR`; releases must attach FFmpeg's

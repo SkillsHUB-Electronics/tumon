@@ -7,6 +7,12 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Verified
+- `v0.3.0` published as a GitHub pre-release (2026-11-29, on the maintainer's instruction), tag on the merge commit,
+  with the installer and the three FFmpeg source attachments; all four asset digests equal the local files. The
+  published installer is the same file that was installed on the build PC. Not done before publishing: installing on a
+  PC that never had Tumon, and uninstalling 0.3.0.
+
 ## [0.3.0] - 2026-11-29
 
 Preview (pre-release, installer not code-signed). Known limitations are in
