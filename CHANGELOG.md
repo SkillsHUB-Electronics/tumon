@@ -7,6 +7,11 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Verified
+- `v0.6.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
+  commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the
+  local files, and GitHub's "latest release" (what the update notice reads) names `v0.6.0`.
+
 ## [0.6.0] - 2026-11-29
 
 Effects, a Pause button and update notices. Installer: `Tumon-Setup-0.6.0.exe` (not code-signed). See

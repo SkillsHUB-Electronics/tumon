@@ -38,8 +38,8 @@ Key facts that are easy to miss:
   the user moved to Qt after trying a prototype, replacing the Win32 app of 0.1.0 to 0.3.0; get Qt with
   `packaging/qt/get-qt.ps1`), the feeder engine is `cpp/src/feeder` (shared with the
   console tool), the installer is Inno Setup (`packaging/windows/installer.iss`; compiled; install, upgrade and uninstall
-  verified on the author's PC, unsigned). **v0.1.0 to v0.3.0 are GitHub pre-releases; v0.4.0, v0.5.0 and v0.5.1 are normal releases** (2026-11-28
-  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.5.1
+  verified on the author's PC, unsigned). **v0.1.0 to v0.3.0 are GitHub pre-releases; v0.4.0, v0.5.0, v0.5.1 and v0.6.0 are normal releases** (2026-11-28
+  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.6.0
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
   (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (eleven, with `pip`, `mnemonics`, `version_compare` and `effects`). Built: camera source DLL, tools, app,
@@ -58,10 +58,10 @@ Key facts that are easy to miss:
 - **Presentation mode (released in 0.5.0):** its own tab; over a screen, window or network source a second camera is
   drawn into a corner (`cpp/src/feeder/pip.*`, read on its own thread, on only while the main source is, never keeps an
   old picture). The maintainer confirmed it with a real camera and in TeamTalk; CPU use is not measured.
-- **Update notice (0.6.0, prepared, not yet published):** off by default; `cpp/app/update_check.*` asks GitHub for the latest release
+- **Update notice (released in 0.6.0):** off by default; `cpp/app/update_check.*` asks GitHub for the latest release
   with WinHTTP and only opens the release page (never an address from the answer). `TUMON_PRETEND_VERSION` tries the
   notice.
-- **Effects stage A (0.6.0, prepared, not yet published):** `cpp/src/feeder/effects.*` (mirror, flip, turn, zoom, colour, name label)
+- **Effects stage A (released in 0.6.0):** `cpp/src/feeder/effects.*` (mirror, flip, turn, zoom, colour, name label)
   and *Pause video* (closes the source, sends a cover). Background blur and virtual background (stage B) are not
   built: choose a segmentation model and runtime, checking the licence, and ask before downloading anything.
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
