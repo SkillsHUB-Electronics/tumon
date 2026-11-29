@@ -51,7 +51,7 @@
 
 <table>
 <tr>
-<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a header with the Tumon logo, a video source list showing Surface Camera Front, a Refresh list button and a large blue Start button; three tabs, Video, Settings and About; on the Video tab a preview area saying Press Start to see the picture, a Show preview check box and TeamTalk setup instructions; at the bottom the status, Stopped, and an Exit button" width="100%"><p align="center"><sub><b>The app.</b> Choose a source, press Start. The TeamTalk settings to pick are written in the window, where a screen reader can read them. This layout is in the next version; 0.3.0 has the same functions in one panel.</sub></p></td>
+<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a header with the Tumon logo; a row of tabs, Video, Guide, Settings and About; a card with a camera icon labelled Video source, the list showing Surface Camera Front with a greyed Network camera settings button under it, a Refresh list button and a large blue Start button; a wide preview showing the Tumon logo artwork with the words Press Start to see the picture, and a Show preview check box; at the bottom a status card saying Stopped" width="100%"><p align="center"><sub><b>The app.</b> Choose a source, press Start. The TeamTalk settings are on the <i>Guide</i> tab, where a screen reader can read them. This look is in the next version; 0.3.0 has the same functions in one panel.</sub></p></td>
 <td width="58%" valign="top"><img src="docs/images/camera-idle.png" alt="The picture Tumon Camera shows with no source: the Tumon logo and the words Virtual Camera on a light blue background, with a turning circle underneath" width="100%"><p align="center"><sub><b>No source yet.</b> The logo with a turning circle, so the other side can tell the video is alive.</sub></p></td>
 </tr>
 </table>
@@ -71,7 +71,8 @@ in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision i
 
 - **Camera on only while needed.** Your real camera opens when a program uses Tumon Camera and closes afterwards. The app's
   preview also turns the camera on, while Start is on and the window is visible.
-- **Built for keyboard and screen readers.** Standard Windows controls, in English and Bahasa Indonesia.
+- **Built for keyboard and screen readers.** Standard Windows controls (the app only changes how they are painted),
+  in English and Bahasa Indonesia.
 - **Local.** Tumon sends nothing off your PC by itself; it only connects to a network camera you set up.
   MIT-licensed source.
 

@@ -44,7 +44,9 @@ Key facts that are easy to miss:
   (`.github/workflows/ci.yml`) builds on Windows and runs the seven CTest tests. Built: camera source DLL, tools, app,
   installer. The app has a preview: it holds the camera
   open only while Start is on, the window is visible, its *Video* tab is open (after 0.3.0) and *Show preview* is ticked.
-  The window after 0.3.0 follows Tapis's layout (header, source, tabs, status) with standard controls; no dark theme. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
+  The window after 0.3.0 (maintainer's sketch): a tab row (Video, Guide, Settings, About); TeamTalk steps on Guide;
+  standard controls painted by `cpp/app/paint.cpp` (keep high contrast and keyboard behaviour); light (default), dark
+  and system themes. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
   tables in `cpp/app/strings.h` (English and Bahasa Indonesia).
 - **Sources (released in 0.3.0):** camera, screen or window ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)
   lists the privacy rules: never share by itself, switching or a closed window stops sending, titles not saved).

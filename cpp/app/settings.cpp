@@ -78,6 +78,7 @@ Settings LoadSettings() {
     s.networkPassword = ReadSecret(key, L"NetworkPassword");
     s.startSendingOnOpen = ReadBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     s.language = ReadString(key, L"Language", s.language);
+    s.theme = ReadString(key, L"Theme", s.theme);
     s.trayHintShown = ReadBool(key, L"TrayHintShown", s.trayHintShown);
     s.showPreview = ReadBool(key, L"ShowPreview", s.showPreview);
     RegCloseKey(key);
@@ -95,6 +96,7 @@ void SaveSettings(const Settings& s) {
     WriteSecret(key, L"NetworkPassword", s.networkPassword);
     WriteBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     WriteString(key, L"Language", s.language);
+    WriteString(key, L"Theme", s.theme);
     WriteBool(key, L"TrayHintShown", s.trayHintShown);
     WriteBool(key, L"ShowPreview", s.showPreview);
     RegCloseKey(key);

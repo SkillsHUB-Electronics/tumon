@@ -7,67 +7,92 @@ LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 // Standard controls only: screen readers (Narrator, NVDA, JAWS) understand them. Each input follows its label so
 // the label becomes its accessible name, and the order below is the Tab order (the pages are placed after the tabs
 // at run time). All texts are set at run time.
-IDD_MAIN DIALOGEX 0, 0, 420, 282
-STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+IDD_MAIN DIALOGEX 0, 0, 460, 294
+STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CLIPCHILDREN
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "Tumon"
 FONT 9, "Segoe UI"
 BEGIN
+    // The tabs come first: with no label before them they do not borrow the header's text as their name. They have a
+    // row of their own, so more can be added. They are painted by the app; their keyboard use and accessible names are
+    // the tab control's own.
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | TCS_FIXEDWIDTH | TCS_FOCUSONBUTTONDOWN, 8, 35, 444, 19
     // Header.
-    CONTROL         "", IDC_HEADER_ICON, "Static", SS_ICON, 7, 7, 20, 20
-    LTEXT           "", IDC_TITLE, 33, 5, 250, 13
-    LTEXT           "", IDC_SUBTITLE, 33, 19, 300, 9
-    // The source and the main button stay visible whichever tab is open.
-    LTEXT           "", IDC_CAMERA_LABEL, 7, 35, 250, 9
-    COMBOBOX        IDC_CAMERA, 7, 46, 250, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "", IDC_REFRESH, 262, 45, 68, 15
-    DEFPUSHBUTTON   "", IDC_STARTSTOP, 338, 34, 75, 28
-    // Only the strip of tabs: the pages sit below it, so nothing overlaps.
-    CONTROL         "", IDC_TABS, "SysTabControl32", WS_TABSTOP | TCS_FOCUSONBUTTONDOWN, 7, 68, 406, 15
-    // Status and Exit.
-    LTEXT           "", IDC_STATUS_LABEL, 7, 240, 340, 9
-    EDITTEXT        IDC_STATUS, 7, 251, 340, 24, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "", IDC_EXIT, 355, 260, 58, 15
+    CONTROL         "", IDC_HEADER_ICON, "Static", SS_ICON, 10, 6, 20, 20
+    LTEXT           "", IDC_TITLE, 38, 4, 200, 14
+    LTEXT           "", IDC_SUBTITLE, 38, 19, 200, 9
+    // The source and the main button stay visible whichever tab is open. The app lines these up when it starts.
+    CTEXT           "", IDC_CAMERA_LABEL, 10, 85, 62, 9
+    COMBOBOX        IDC_CAMERA, 76, 64, 214, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "", IDC_REFRESH, 296, 64, 78, 28
+    PUSHBUTTON      "", IDC_VIDEO_NETWORK, 76, 79, 214, 14
+    DEFPUSHBUTTON   "", IDC_STARTSTOP, 380, 64, 66, 28
+    // Status.
+    LTEXT           "", IDC_STATUS_LABEL, 28, 269, 82, 9
+    EDITTEXT        IDC_STATUS, 114, 264, 332, 20, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_TABSTOP | NOT WS_BORDER
 END
 
-IDD_PAGE_VIDEO DIALOGEX 0, 0, 406, 150
-STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+IDD_PAGE_VIDEO DIALOGEX 0, 0, 444, 150
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+EXSTYLE WS_EX_COMPOSITED
 FONT 9, "Segoe UI"
 BEGIN
     // What is being sent. The picture's window text is its accessible name.
-    LTEXT           "", IDC_PREVIEW_LABEL, 0, 3, 238, 9
-    CONTROL         "", IDC_PREVIEW, "Static", SS_OWNERDRAW, 0, 14, 238, 120
-    AUTOCHECKBOX    "", IDC_SHOWPREVIEW, 0, 138, 238, 11, WS_TABSTOP
-    LTEXT           "", IDC_HELP_LABEL, 246, 3, 160, 9
-    EDITTEXT        IDC_HELPTEXT, 246, 14, 160, 96, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "", IDC_VIDEO_NETWORK, 246, 118, 160, 16
+    LTEXT           "", IDC_PREVIEW_LABEL, 24, 6, 200, 9
+    AUTOCHECKBOX    "", IDC_SHOWPREVIEW, 344, 5, 92, 11, WS_TABSTOP
+    CONTROL         "", IDC_PREVIEW, "Static", SS_OWNERDRAW, 6, 19, 432, 125
 END
 
-IDD_PAGE_SETTINGS DIALOGEX 0, 0, 406, 150
-STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+IDD_PAGE_GUIDE DIALOGEX 0, 0, 444, 150
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+EXSTYLE WS_EX_COMPOSITED
 FONT 9, "Segoe UI"
 BEGIN
-    GROUPBOX        "", IDC_GROUP_GENERAL, 0, 2, 406, 34
-    LTEXT           "", IDC_LANG_LABEL, 9, 17, 62, 9
-    COMBOBOX        IDC_LANG, 74, 15, 130, 60, CBS_DROPDOWNLIST | WS_TABSTOP
-    GROUPBOX        "", IDC_GROUP_BACKGROUND, 0, 42, 406, 58
-    AUTOCHECKBOX    "", IDC_AUTOSTART, 9, 55, 388, 11, WS_TABSTOP
-    AUTOCHECKBOX    "", IDC_RUNATLOGIN, 9, 69, 388, 11, WS_TABSTOP
-    LTEXT           "", IDC_CLOSE_NOTE, 9, 85, 388, 9
-    GROUPBOX        "", IDC_GROUP_NETWORK, 0, 106, 406, 36
-    PUSHBUTTON      "", IDC_NETWORK, 9, 119, 160, 16
+    // Each step is a read-only box, so keyboard and screen-reader users can move from step to step.
+    LTEXT           "", IDC_STEP_LABEL1, 32, 7, 200, 9
+    EDITTEXT        IDC_STEP1, 32, 17, 214, 17, ES_MULTILINE | ES_READONLY | WS_TABSTOP | NOT WS_BORDER
+    LTEXT           "", 1042, 32, 42, 200, 9
+    EDITTEXT        1052, 32, 52, 214, 17, ES_MULTILINE | ES_READONLY | WS_TABSTOP | NOT WS_BORDER
+    LTEXT           "", 1043, 32, 77, 200, 9
+    EDITTEXT        1053, 32, 87, 214, 17, ES_MULTILINE | ES_READONLY | WS_TABSTOP | NOT WS_BORDER
+    LTEXT           "", 1044, 32, 112, 200, 9
+    EDITTEXT        1054, 32, 122, 214, 17, ES_MULTILINE | ES_READONLY | WS_TABSTOP | NOT WS_BORDER
+    LTEXT           "", IDC_TIPS_LABEL, 268, 7, 166, 18
+    EDITTEXT        IDC_TIPS, 268, 27, 166, 94, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_TABSTOP | NOT WS_BORDER
+    PUSHBUTTON      "", IDC_TROUBLE, 268, 125, 166, 16
 END
 
-IDD_PAGE_ABOUT DIALOGEX 0, 0, 406, 150
-STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+IDD_PAGE_SETTINGS DIALOGEX 0, 0, 444, 150
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+EXSTYLE WS_EX_COMPOSITED
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "", IDC_GROUP_GENERAL, 10, 6, 200, 9
+    LTEXT           "", IDC_LANG_LABEL, 10, 23, 52, 9
+    COMBOBOX        IDC_LANG, 66, 21, 120, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "", IDC_THEME_LABEL, 214, 23, 44, 9
+    AUTORADIOBUTTON "", IDC_THEME_LIGHT, 262, 19, 56, 16, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "", IDC_THEME_DARK, 320, 19, 56, 16
+    AUTORADIOBUTTON "", IDC_THEME_SYSTEM, 378, 19, 56, 16
+    LTEXT           "", IDC_GROUP_BACKGROUND, 10, 49, 300, 9
+    AUTOCHECKBOX    "", IDC_AUTOSTART, 10, 63, 420, 11, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX    "", IDC_RUNATLOGIN, 10, 78, 420, 11, WS_TABSTOP
+    LTEXT           "", IDC_CLOSE_NOTE, 10, 94, 420, 9
+    PUSHBUTTON      "", IDC_EXIT, 10, 124, 90, 17
+END
+
+IDD_PAGE_ABOUT DIALOGEX 0, 0, 444, 150
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD | WS_CLIPCHILDREN
+EXSTYLE WS_EX_COMPOSITED
 FONT 9, "Segoe UI"
 BEGIN
     // A read-only box, so keyboard and screen-reader users can move through the text.
-    LTEXT           "", IDC_ABOUT_LABEL, 0, 3, 406, 9
-    EDITTEXT        IDC_ABOUT, 0, 14, 406, 112, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "", IDC_RELEASES, 0, 132, 110, 16
-    PUSHBUTTON      "", IDC_PRIVACY, 116, 132, 110, 16
-    PUSHBUTTON      "", IDC_NOTICES, 232, 132, 120, 16
+    LTEXT           "", IDC_ABOUT_LABEL, 10, 6, 420, 9
+    EDITTEXT        IDC_ABOUT, 10, 18, 428, 102, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP | NOT WS_BORDER
+    // Three buttons of one width across the card.
+    PUSHBUTTON      "", IDC_RELEASES, 10, 125, 138, 17
+    PUSHBUTTON      "", IDC_PRIVACY, 155, 125, 138, 17
+    PUSHBUTTON      "", IDC_NOTICES, 300, 125, 138, 17
 END
 
 // The network camera's address and account. Each box follows its label, which becomes its accessible name.
@@ -88,6 +113,9 @@ END
 
 // The first icon resource is also the program's icon in Explorer, the Start menu and the taskbar.
 IDI_TUMON ICON "tumon.ico"
+
+// The preview shows the same artwork as the camera does when nothing is sent.
+IDLEART RCDATA "../src/source/idle.png"
 
 1 RT_MANIFEST "app.manifest"
 

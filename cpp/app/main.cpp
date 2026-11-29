@@ -1,12 +1,14 @@
 // Tumon: the app. Choose a camera, press Start, and Tumon Camera shows it to TeamTalk and other apps.
 //
-// One window made of standard Windows controls (so screen readers understand it): a header, the source and the main
-// button, three tabs (Video, Settings, About) and the status. Also a notification-area icon and the feeder engine on
+// One window made of standard Windows controls (so screen readers understand it): a header, the tabs (Video, Guide,
+// Settings, About), the source and the main button, the chosen tab's page and the status. Also a notification-area icon and the feeder engine on
 // its own thread. Options: --tray starts hidden in the notification area.
 #include <windows.h>
 
 #include <commctrl.h>
+#include <dwmapi.h>
 #include <shellapi.h>
+#include <uxtheme.h>
 #include <windowsx.h>
 #include <ole2.h>  // the UI Automation headers need COM, which WIN32_LEAN_AND_MEAN leaves out
 #include <UIAutomation.h>
@@ -22,7 +24,9 @@
 #include "../src/feeder/rtsp_source.h"
 #include "../src/feeder/rtsp_url.h"
 #include "../src/feeder/screen_capture.h"
+#include "../src/source/idle_loader.h"
 #include "../src/source/yuy2_scaler.h"
+#include "paint.h"
 #include "resource.h"
 #include "settings.h"
 #include "strings.h"
@@ -54,14 +58,65 @@ struct Source {
     HWND window = nullptr;
 };
 
-constexpr int kPages = 3;
-constexpr int kPageIds[kPages] = {IDD_PAGE_VIDEO, IDD_PAGE_SETTINGS, IDD_PAGE_ABOUT};
+namespace paint = tumon::paint;
+
+constexpr int kPages = 4;
+constexpr int kSettingsTab = 2;
+constexpr int kPageIds[kPages] = {IDD_PAGE_VIDEO, IDD_PAGE_GUIDE, IDD_PAGE_SETTINGS, IDD_PAGE_ABOUT};
+constexpr wchar_t kTabGlyphs[kPages] = {paint::kGlyphVideo, paint::kGlyphGuide, paint::kGlyphSettings, paint::kGlyphInfo};
+
+// Where the cards are, in dialog units (see tumon.rc).
+constexpr RECT kHeaderArea{0, 0, 460, 32};
+constexpr RECT kSourceCard{8, 57, 452, 100};
+constexpr RECT kStatusCard{8, 258, 452, 290};
+constexpr int kPageLeft = 8;
+constexpr int kPageTop = 104;
+// The design size (see tumon.rc). A larger window gives the extra room to the preview and the text boxes.
+constexpr SIZE kDesign{460, 294};
+constexpr SIZE kPageDesign{444, 150};
+
+// How a control follows the window's size: the share of the extra width and height that moves it (x, y) and that
+// stretches it (w, h). `area` is its place at the design size, in dialog units.
+struct Anchor {
+    int id;
+    RECT area;  // left, top, right, bottom
+    float x, w, y, h;
+};
+
+constexpr Anchor kMainAnchors[] = {
+    {IDC_STATUS_LABEL, {28, 269, 110, 278}, 0, 0, 1, 0},
+};
+
+constexpr Anchor kPageAnchors[] = {
+    // Video
+    {IDC_SHOWPREVIEW, {344, 5, 436, 16}, 1, 0, 0, 0},
+    {IDC_PREVIEW, {6, 19, 438, 144}, 0, 1, 0, 1},
+    // Guide
+    {IDC_TIPS_LABEL, {268, 7, 434, 25}, 0, 1, 0, 0},
+    {IDC_TIPS, {268, 27, 434, 121}, 0, 1, 0, 1},
+    {IDC_TROUBLE, {268, 125, 434, 141}, 0, 1, 1, 0},
+    // Settings
+    {IDC_EXIT, {10, 124, 100, 141}, 0, 0, 1, 0},
+    // About: the three buttons share the extra width
+    {IDC_ABOUT, {10, 18, 438, 120}, 0, 1, 0, 1},
+    {IDC_RELEASES, {10, 125, 148, 142}, 0, 1.0f / 3, 1, 0},
+    {IDC_PRIVACY, {155, 125, 293, 142}, 1.0f / 3, 1.0f / 3, 1, 0},
+    {IDC_NOTICES, {300, 125, 438, 142}, 2.0f / 3, 1.0f / 3, 1, 0},
+};
 
 struct App {
     HWND pages[kPages] = {};
     int tab = 0;
-    HFONT titleFont = nullptr;
-    HFONT buttonFont = nullptr;
+    paint::Fonts fonts;
+    HBRUSH cardBrush = nullptr;
+    HBRUSH fieldBrush = nullptr;
+    std::vector<uint8_t> art;  // the idle artwork, BGRA
+    // The artwork already scaled to the preview's size: scaling it again on every repaint is slow in a large window.
+    HBITMAP scaledArt = nullptr;
+    SIZE scaledSize{};
+    COLORREF scaledBack = 0;
+    int artWidth = 0;
+    int artHeight = 0;
     HICON headerIcon = nullptr;
     std::vector<Source> sources;
     tumon::SourceKind sendingKind = tumon::SourceKind::Camera;
@@ -102,6 +157,42 @@ HWND Item(int id) {
 }
 
 void SetItemText(int id, const wchar_t* text) { SetWindowTextW(Item(id), text); }
+
+int Dpi() { return static_cast<int>(GetDpiForWindow(g_app.window)); }
+int Px(int value) { return MulDiv(value, Dpi(), 96); }
+
+// A rectangle given in dialog units, in pixels of the main window (or of a page, which uses the same font).
+RECT Units(RECT area) {
+    MapDialogRect(g_app.window, &area);
+    return area;
+}
+
+// How much bigger than the design size the window's inside is now, in pixels.
+SIZE Extra() {
+    RECT client{};
+    GetClientRect(g_app.window, &client);
+    const RECT design = Units(RECT{0, 0, kDesign.cx, kDesign.cy});
+    return SIZE{client.right > design.right ? client.right - design.right : 0,
+                client.bottom > design.bottom ? client.bottom - design.bottom : 0};
+}
+
+// A card of the main window, grown with the window. `down` moves it with the bottom edge instead of keeping it.
+RECT Grown(RECT units, bool down) {
+    RECT area = Units(units);
+    const SIZE extra = Extra();
+    area.right += extra.cx;
+    if (down) OffsetRect(&area, 0, extra.cy);
+    return area;
+}
+
+void Place(const Anchor& anchor, SIZE extra) {
+    const HWND item = Item(anchor.id);
+    if (!item) return;
+    const RECT at = Units(anchor.area);
+    SetWindowPos(item, nullptr, at.left + static_cast<int>(anchor.x * extra.cx), at.top + static_cast<int>(anchor.y * extra.cy),
+                 at.right - at.left + static_cast<int>(anchor.w * extra.cx),
+                 at.bottom - at.top + static_cast<int>(anchor.h * extra.cy), SWP_NOZORDER | SWP_NOACTIVATE);
+}
 
 // The preview is looked at only when its tab is the open one and the window can be seen.
 bool PreviewWanted() {
@@ -264,6 +355,28 @@ void UpdatePreview() {
     InvalidateRect(picture, nullptr, FALSE);
 }
 
+// The idle artwork at the preview's size, scaled once and then copied.
+void DrawArt(HDC dc, int width, int height) {
+    const HDC memory = CreateCompatibleDC(dc);
+    const bool stale = !g_app.scaledArt || g_app.scaledSize.cx != width || g_app.scaledSize.cy != height ||
+                       g_app.scaledBack != paint::theme.card;
+    if (stale) {
+        if (g_app.scaledArt) DeleteObject(g_app.scaledArt);
+        g_app.scaledArt = CreateCompatibleBitmap(dc, width, height);
+        g_app.scaledSize = SIZE{width, height};
+        g_app.scaledBack = paint::theme.card;
+    }
+    const HGDIOBJ old = SelectObject(memory, g_app.scaledArt);
+    if (stale) {
+        const RECT area{0, 0, width, height};
+        paint::Fill(memory, area, paint::theme.card);
+        paint::Cover(memory, area, g_app.art.data(), g_app.artWidth, g_app.artHeight, Px(8));
+    }
+    BitBlt(dc, 0, 0, width, height, memory, 0, 0, SRCCOPY);
+    SelectObject(memory, old);
+    DeleteDC(memory);
+}
+
 void DrawPreview(const DRAWITEMSTRUCT& item) {
     const int width = item.rcItem.right - item.rcItem.left;
     const int height = item.rcItem.bottom - item.rcItem.top;
@@ -280,20 +393,29 @@ void DrawPreview(const DRAWITEMSTRUCT& item) {
             return;
         }
     }
-    // No picture: plain system colours, so it stays readable in high contrast.
-    RECT area = item.rcItem;
-    FillRect(item.hDC, &area, GetSysColorBrush(COLOR_WINDOW));
-    FrameRect(item.hDC, &area, GetSysColorBrush(COLOR_GRAYTEXT));
-    SetBkMode(item.hDC, TRANSPARENT);
-    SetTextColor(item.hDC, GetSysColor(COLOR_WINDOWTEXT));
-    const HFONT font = reinterpret_cast<HFONT>(SendMessageW(g_app.window, WM_GETFONT, 0, 0));
-    const HGDIOBJ old = font ? SelectObject(item.hDC, font) : nullptr;
     const std::wstring text = PreviewText();
-    RECT measure{0, 0, width - 16, 0};
+    const HFONT font = reinterpret_cast<HFONT>(SendMessageW(g_app.window, WM_GETFONT, 0, 0));
+    RECT area = item.rcItem;
+    RECT measure{0, 0, width - Px(48), 0};
+    const HGDIOBJ old = SelectObject(item.hDC, font);
     DrawTextW(item.hDC, text.c_str(), -1, &measure, DT_WORDBREAK | DT_CENTER | DT_CALCRECT);
-    RECT place{8, (height - measure.bottom) / 2, width - 8, height};
-    DrawTextW(item.hDC, text.c_str(), -1, &place, DT_WORDBREAK | DT_CENTER);
-    if (old) SelectObject(item.hDC, old);
+    SelectObject(item.hDC, old);
+
+    if (paint::HighContrast() || g_app.art.empty()) {
+        // Plain system colours, so it stays readable.
+        FillRect(item.hDC, &area, GetSysColorBrush(COLOR_WINDOW));
+        FrameRect(item.hDC, &area, GetSysColorBrush(COLOR_GRAYTEXT));
+        RECT place{Px(8), (height - measure.bottom) / 2, width - Px(8), height};
+        paint::Text(item.hDC, text.c_str(), place, font, GetSysColor(COLOR_WINDOWTEXT), DT_WORDBREAK | DT_CENTER);
+        return;
+    }
+    // The camera's idle artwork, with what is going on written near the bottom.
+    DrawArt(item.hDC, width, height);
+    RECT pill{(width - measure.right) / 2 - Px(14), height - measure.bottom - Px(22), (width + measure.right) / 2 + Px(14),
+              height - Px(8)};
+    paint::Rounded(item.hDC, pill, Px(12), paint::theme.card, paint::theme.border);
+    RECT place{pill.left + Px(14), pill.top + Px(7), pill.right - Px(14), pill.bottom};
+    paint::Text(item.hDC, text.c_str(), place, font, paint::theme.text, DT_WORDBREAK | DT_CENTER);
 }
 
 // ------------------------------------------------------------------------------------------ window
@@ -311,14 +433,51 @@ const wchar_t* StateWord() {
     }
 }
 
+// The dot only repeats what the word next to it says.
+COLORREF StateColor() {
+    const wchar_t* word = StateWord();
+    const tumon::Strings& t = *g_app.text;
+    if (word == t.stateSending) return RGB(0x1F, 0x9D, 0x55);
+    if (word == t.stateReady || word == t.statePreview) return RGB(0xD9, 0x8A, 0x0B);
+    if (word == t.stateProblem) return RGB(0xD1, 0x34, 0x38);
+    return RGB(0x9A, 0xA4, 0xB4);
+}
+
 void ShowStateWord() {
-    SetItemText(IDC_STATUS_LABEL, (std::wstring(g_app.text->statusLabel) + L" " + StateWord()).c_str());
+    const std::wstring text = std::wstring(g_app.text->statusLabel) + L" " + StateWord();
+    wchar_t current[128] = L"";
+    GetWindowTextW(Item(IDC_STATUS_LABEL), current, 128);
+    if (text != current) SetItemText(IDC_STATUS_LABEL, text.c_str());
+    RECT card = Grown(kStatusCard, true);
+    card.right = Units(RECT{0, 0, 26, 0}).right;
+    InvalidateRect(g_app.window, &card, TRUE);
+}
+
+// Puts the status text in the middle of its card, whether it takes one line or two.
+void CenterStatus() {
+    const HWND box = Item(IDC_STATUS);
+    const HDC dc = GetDC(box);
+    const HGDIOBJ old = SelectObject(dc, reinterpret_cast<HFONT>(SendMessageW(box, WM_GETFONT, 0, 0)));
+    TEXTMETRICW metrics{};
+    GetTextMetricsW(dc, &metrics);
+    SelectObject(dc, old);
+    ReleaseDC(box, dc);
+    RECT column = Units(RECT{114, 0, 446, 0});
+    column.right += Extra().cx;
+    const RECT card = Grown(kStatusCard, true);
+    SetWindowPos(box, nullptr, column.left, card.top, column.right - column.left, metrics.tmHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+    const int lines = static_cast<int>(SendMessageW(box, EM_GETLINECOUNT, 0, 0));
+    const int height = (lines >= 2 ? 2 : 1) * metrics.tmHeight;
+    SetWindowPos(box, nullptr, column.left, (card.top + card.bottom - height) / 2, column.right - column.left, height,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    InvalidateRect(g_app.window, &card, TRUE);
 }
 
 // Shows a message in the status box and has screen readers say it.
 void SayStatus(const std::wstring& message) {
     ShowStateWord();
     SetItemText(IDC_STATUS, message.c_str());
+    CenterStatus();
     Announce(g_app.window, message);
 }
 
@@ -326,19 +485,68 @@ void ShowStatus(bool announce) {
     const std::wstring status = DescribeStatus();
     ShowStateWord();
     SetItemText(IDC_STATUS, status.c_str());
+    CenterStatus();
     TrayTip(status);
     if (announce) Announce(g_app.window, status);
 }
 
-// The button on the Video page is there only when the network camera is the chosen source.
+// The source card: the list with the network camera's button under it, both of one width and height, and Refresh and
+// Start as tall as the two together. Worked out from the list's real height, which Windows decides.
+void LayoutSource() {
+    const HWND combo = Item(IDC_CAMERA);
+    SendMessageW(combo, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), Px(24));
+    RECT list{};
+    GetWindowRect(combo, &list);
+    const int height = list.bottom - list.top;
+    const int gap = Px(5);
+    const int total = height * 2 + gap;
+    const RECT card = Units(kSourceCard);
+    const int top = (card.top + card.bottom - total) / 2;
+    auto move = [](HWND item, const RECT& column, int y, int h) {
+        SetWindowPos(item, nullptr, column.left, y, column.right - column.left, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    const LONG wider = Extra().cx;  // the list takes the extra width; Refresh and Start move right
+    RECT middle = Units(RECT{76, 0, 290, 0});
+    middle.right += wider;
+    RECT refresh = Units(RECT{296, 0, 374, 0});
+    RECT start = Units(RECT{380, 0, 446, 0});
+    OffsetRect(&refresh, wider, 0);
+    OffsetRect(&start, wider, 0);
+    SetWindowPos(combo, nullptr, middle.left, top, middle.right - middle.left, Px(300), SWP_NOZORDER | SWP_NOACTIVATE);
+    move(Item(IDC_VIDEO_NETWORK), middle, top + height + gap, height);
+    move(Item(IDC_REFRESH), refresh, top, total);
+    move(Item(IDC_STARTSTOP), start, top, total);
+}
+
+// Puts everything in its place for the window's size.
+void Relayout() {
+    const SIZE extra = Extra();
+    RECT tabs = Units(RECT{8, 35, 452, 54});
+    SetWindowPos(Item(IDC_TABS), nullptr, tabs.left, tabs.top, tabs.right - tabs.left + extra.cx, tabs.bottom - tabs.top,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    LayoutSource();
+    const RECT page = Units(RECT{0, 0, kPageDesign.cx, kPageDesign.cy});
+    for (HWND handle : g_app.pages) {
+        SetWindowPos(handle, nullptr, 0, 0, page.right + extra.cx, page.bottom + extra.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    for (const Anchor& anchor : kMainAnchors) Place(anchor, extra);
+    for (const Anchor& anchor : kPageAnchors) Place(anchor, extra);
+    CenterStatus();
+    RedrawWindow(g_app.window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    UpdatePreview();
+}
+
+// The network camera's button is always there, and usable only when that camera is the chosen source.
 void UpdateNetworkButtons() {
     const int index = ComboBox_GetCurSel(Item(IDC_CAMERA));
     const bool network = index >= 0 && static_cast<size_t>(index) < g_app.sources.size() &&
                          g_app.sources[index].kind == tumon::SourceKind::Network;
-    ShowWindow(Item(IDC_VIDEO_NETWORK), network ? SW_SHOW : SW_HIDE);
-    const int supported = tumon::RtspSource::Supported() ? SW_SHOW : SW_HIDE;
-    ShowWindow(Item(IDC_NETWORK), supported);
-    ShowWindow(Item(IDC_GROUP_NETWORK), supported);
+    const HWND button = Item(IDC_VIDEO_NETWORK);
+    // A disabled button must not keep the keyboard focus.
+    if (!network && GetFocus() == button) SetFocus(Item(IDC_CAMERA));
+    ShowWindow(button, tumon::RtspSource::Supported() ? SW_SHOW : SW_HIDE);
+    EnableWindow(button, network);
+    InvalidateRect(button, nullptr, TRUE);
 }
 
 void UpdateButtons() {
@@ -357,44 +565,38 @@ void ShowTab(int tab) {
     }
     g_app.tab = tab;
     TabCtrl_SetCurSel(Item(IDC_TABS), tab);
-    for (int i = 0; i < kPages; ++i) ShowWindow(g_app.pages[i], i == tab ? SW_SHOWNA : SW_HIDE);
+    // Swap the pages without drawing in between (the old one gone, the new one not yet there), then draw once.
+    constexpr UINT kQuiet = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW;
+    SetWindowPos(g_app.pages[tab], nullptr, 0, 0, 0, 0, kQuiet | SWP_SHOWWINDOW);
+    for (int i = 0; i < kPages; ++i) {
+        if (i != tab) SetWindowPos(g_app.pages[i], nullptr, 0, 0, 0, 0, kQuiet | SWP_HIDEWINDOW);
+    }
+    RECT area{};
+    GetWindowRect(g_app.pages[tab], &area);
+    MapWindowPoints(HWND_DESKTOP, g_app.window, reinterpret_cast<POINT*>(&area), 2);
+    RedrawWindow(g_app.window, &area, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    InvalidateRect(Item(IDC_TABS), nullptr, FALSE);
     UpdatePreview();
 }
 
-// Cuts the tab control down to the tabs themselves, so no empty frame is drawn under them.
-void FitTabStrip() {
-    const HWND tabs = Item(IDC_TABS);
-    const int dpi = static_cast<int>(GetDpiForWindow(g_app.window));
-    RECT item{};
-    RECT area{};
-    if (!TabCtrl_GetItemRect(tabs, 0, &item)) return;
-    GetWindowRect(tabs, &area);
-    SetWindowPos(tabs, nullptr, 0, 0, area.right - area.left, item.bottom + MulDiv(3, dpi, 96), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    InvalidateRect(tabs, nullptr, TRUE);
-}
-
-// The header's larger fonts and icon. Called again when the window moves to a screen with another scale.
+// Fonts, icon and tab size. Called again when the window moves to a screen with another scale.
 void ApplyHeaderStyle() {
     const HWND window = g_app.window;
     const HFONT base = reinterpret_cast<HFONT>(SendMessageW(window, WM_GETFONT, 0, 0));
-    LOGFONTW font{};
-    if (!base || !GetObjectW(base, sizeof(font), &font)) return;
-    const HFONT oldTitle = g_app.titleFont;
-    const HFONT oldButton = g_app.buttonFont;
-    LOGFONTW title = font;
-    title.lfHeight = MulDiv(font.lfHeight, 16, 10);
-    title.lfWeight = FW_SEMIBOLD;
-    g_app.titleFont = CreateFontIndirectW(&title);
-    LOGFONTW button = font;
-    button.lfHeight = MulDiv(font.lfHeight, 12, 10);
-    button.lfWeight = FW_SEMIBOLD;
-    g_app.buttonFont = CreateFontIndirectW(&button);
-    SendMessageW(Item(IDC_TITLE), WM_SETFONT, reinterpret_cast<WPARAM>(g_app.titleFont), TRUE);
-    SendMessageW(Item(IDC_STARTSTOP), WM_SETFONT, reinterpret_cast<WPARAM>(g_app.buttonFont), TRUE);
-    if (oldTitle) DeleteObject(oldTitle);
-    if (oldButton) DeleteObject(oldButton);
+    paint::CreateFonts(g_app.fonts, base, Dpi());
+    SendMessageW(Item(IDC_TITLE), WM_SETFONT, reinterpret_cast<WPARAM>(g_app.fonts.title), TRUE);
+    for (int id : {IDC_CAMERA_LABEL, IDC_STATUS_LABEL, IDC_PREVIEW_LABEL, IDC_GROUP_GENERAL, IDC_GROUP_BACKGROUND,
+                   IDC_ABOUT_LABEL, IDC_TIPS_LABEL, IDC_STEP_LABEL1, IDC_STEP_LABEL1 + 1, IDC_STEP_LABEL1 + 2,
+                   IDC_STEP_LABEL1 + 3}) {
+        SendMessageW(Item(id), WM_SETFONT, reinterpret_cast<WPARAM>(g_app.fonts.bold), TRUE);
+    }
 
-    const int size = MulDiv(32, static_cast<int>(GetDpiForWindow(window)), 96);
+    const HWND tabs = Item(IDC_TABS);
+    const RECT tab = Units(RECT{0, 0, 80, 18});
+    TabCtrl_SetItemSize(tabs, tab.right, tab.bottom);
+    InvalidateRect(tabs, nullptr, TRUE);
+
+    const int size = Px(32);
     const HICON icon = static_cast<HICON>(
         LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_TUMON), IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
     if (icon) {
@@ -404,47 +606,152 @@ void ApplyHeaderStyle() {
     }
 }
 
-bool HighContrast() {
-    HIGHCONTRASTW contrast{sizeof(contrast)};
-    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
-           (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
+// The header's decoration, at its right end.
+RECT WaveArea() {
+    RECT client{};
+    GetClientRect(g_app.window, &client);
+    RECT wave = Units(kHeaderArea);
+    wave.right = client.right;
+    wave.top = wave.bottom / 5;
+    return wave;
 }
 
-// Paints the main button in the accent colour. It stays an ordinary button for the keyboard and screen readers; with
-// high contrast, or when it is disabled, Windows draws it as usual.
-LRESULT DrawMainButton(const NMCUSTOMDRAW& draw) {
-    if (draw.dwDrawStage != CDDS_PREPAINT || HighContrast() || (draw.uItemState & CDIS_DISABLED)) return CDRF_DODEFAULT;
-    const HDC dc = draw.hdc;
-    RECT area = draw.rc;
-    const COLORREF fill = (draw.uItemState & CDIS_SELECTED) ? RGB(0x0F, 0x4F, 0xA8)
-                          : (draw.uItemState & CDIS_HOT)    ? RGB(0x0D, 0x5B, 0xC4)
-                                                            : RGB(0x15, 0x65, 0xD0);  // white on it: above 4.5:1
-    FillRect(dc, &area, GetSysColorBrush(COLOR_3DFACE));
-    const HBRUSH brush = CreateSolidBrush(fill);
-    const HGDIOBJ oldBrush = SelectObject(dc, brush);
-    const HGDIOBJ oldPen = SelectObject(dc, GetStockObject(NULL_PEN));
-    const int round = MulDiv(8, static_cast<int>(GetDpiForWindow(g_app.window)), 96);
-    RoundRect(dc, area.left, area.top, area.right + 1, area.bottom + 1, round, round);
-    SelectObject(dc, oldPen);
-    SelectObject(dc, oldBrush);
-    DeleteObject(brush);
-
-    wchar_t text[64] = L"";
-    GetWindowTextW(draw.hdr.hwndFrom, text, 64);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(0xFF, 0xFF, 0xFF));
-    const HGDIOBJ oldFont = SelectObject(dc, g_app.buttonFont);
-    const bool cues = (draw.uItemState & CDIS_SHOWKEYBOARDCUES) != 0;
-    DrawTextW(dc, text, -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | (cues ? 0 : DT_HIDEPREFIX));
-    SelectObject(dc, oldFont);
-    if ((draw.uItemState & CDIS_FOCUS) && cues) {
-        RECT focus = draw.rc;
-        InflateRect(&focus, -4, -4);
-        SetTextColor(dc, RGB(0, 0, 0));
-        SetBkColor(dc, RGB(0xFF, 0xFF, 0xFF));
-        DrawFocusRect(dc, &focus);
+// Paints what lies behind the controls of the main window.
+void PaintMain(HDC dc) {
+    RECT client{};
+    GetClientRect(g_app.window, &client);
+    if (paint::HighContrast()) {
+        FillRect(dc, &client, GetSysColorBrush(COLOR_3DFACE));
+        return;
     }
-    return CDRF_SKIPDEFAULT;
+    paint::Fill(dc, client, paint::theme.page);
+    RECT header = Units(kHeaderArea);
+    header.right = client.right;
+    paint::Fill(dc, header, paint::theme.card);
+    paint::Wave(dc, WaveArea());
+    const RECT source = Grown(kSourceCard, false);
+    paint::Card(dc, source, Dpi());
+    paint::Glyph(dc, paint::kGlyphCamera, Units(RECT{10, 61, 72, 84}), g_app.fonts.iconHuge, paint::theme.accentText);
+    const RECT status = Grown(kStatusCard, true);
+    paint::Card(dc, status, Dpi());
+    const RECT dot = Units(RECT{19, 274, 0, 0});
+    paint::Dot(dc, dot.left, dot.top + Extra().cy, Px(6), StateColor());
+}
+
+// The cards behind the controls of one page.
+void PaintPage(HWND page, HDC dc) {
+    RECT client{};
+    GetClientRect(page, &client);
+    if (paint::HighContrast()) {
+        FillRect(dc, &client, GetSysColorBrush(COLOR_3DFACE));
+        return;
+    }
+    paint::Fill(dc, client, paint::theme.page);
+    RECT card = client;
+    card.bottom -= Px(3);
+    paint::Card(dc, card, Dpi());
+    if (page == g_app.pages[0]) {
+        paint::Glyph(dc, paint::kGlyphMonitor, Units(RECT{5, 3, 21, 18}), g_app.fonts.icon, paint::theme.accentText);
+    } else if (page == g_app.pages[1]) {
+        for (int i = 0; i < 4; ++i) {
+            const RECT at = Units(RECT{10, 7 + i * 35, 26, 23 + i * 35});
+            paint::NumberCircle(dc, at, i + 1, g_app.fonts.bold);
+        }
+        RECT line = Units(RECT{257, 8, 258, 141});
+        line.right = line.left + Px(1);
+        line.bottom += Extra().cy;
+        paint::Fill(dc, line, paint::theme.border);
+    } else if (page == g_app.pages[kSettingsTab]) {
+        RECT line = Units(RECT{10, 41, 434, 42});
+        line.bottom = line.top + Px(1);
+        line.right += Extra().cx;
+        paint::Fill(dc, line, paint::theme.border);
+    }
+}
+
+// The card's colour behind text and check boxes; lists and their drop-down use the field colour.
+HBRUSH ControlColor(HDC dc, HWND control, UINT message) {
+    if (paint::HighContrast()) return nullptr;
+    const int id = control ? GetDlgCtrlID(control) : 0;
+    const bool field = message == WM_CTLCOLORLISTBOX;
+    SetBkColor(dc, field ? paint::theme.field : paint::theme.card);
+    SetTextColor(dc, id == IDC_SUBTITLE || id == IDC_CLOSE_NOTE ? paint::theme.muted : paint::theme.text);
+    return field ? g_app.fieldBrush : g_app.cardBrush;
+}
+
+bool WindowsUsesDarkApps() {
+    DWORD light = 1;
+    DWORD size = sizeof(light);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
+                 RRF_RT_REG_DWORD, nullptr, &light, &size);
+    return light == 0;
+}
+
+void DarkTitleBar(HWND window) {
+    const BOOL dark = paint::theme.dark && !paint::HighContrast();
+    DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+}
+
+// Lists and scroll bars have no documented dark setting: these are the theme names Windows' own programs use. If a
+// later Windows drops them, those parts only look light again.
+void DarkControl(HWND control, const wchar_t* darkTheme) {
+    SetWindowTheme(control, paint::theme.dark && !paint::HighContrast() ? darkTheme : nullptr, nullptr);
+}
+
+// Reads the chosen theme and paints everything again.
+void ApplyTheme() {
+    const std::wstring& choice = g_app.settings.theme;
+    paint::SetDark(choice == L"dark" || (choice == L"system" && WindowsUsesDarkApps()));
+    if (g_app.cardBrush) DeleteObject(g_app.cardBrush);
+    if (g_app.fieldBrush) DeleteObject(g_app.fieldBrush);
+    g_app.cardBrush = CreateSolidBrush(paint::theme.card);
+    g_app.fieldBrush = CreateSolidBrush(paint::theme.field);
+    DarkTitleBar(g_app.window);
+    for (int id : {IDC_CAMERA, IDC_LANG}) DarkControl(Item(id), L"DarkMode_CFD");
+    for (int id : {IDC_STATUS, IDC_ABOUT, IDC_TIPS}) DarkControl(Item(id), L"DarkMode_Explorer");
+    RedrawWindow(g_app.window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+}
+
+// The buttons the app paints itself, and their icons.
+LRESULT PaintButton(const NMCUSTOMDRAW& draw) {
+    switch (draw.hdr.idFrom) {
+        case IDC_STARTSTOP:
+            return paint::Button(draw, g_app.sending ? paint::kGlyphStop : paint::kGlyphPlay, true, g_app.fonts, Dpi());
+        case IDC_REFRESH: return paint::Button(draw, paint::kGlyphRefresh, false, g_app.fonts, Dpi());
+        case IDC_VIDEO_NETWORK: return paint::Button(draw, paint::kGlyphSettings, false, g_app.fonts, Dpi());
+        case IDC_EXIT: return paint::Button(draw, paint::kGlyphPower, false, g_app.fonts, Dpi());
+        case IDC_TROUBLE:
+        case IDC_RELEASES:
+        case IDC_PRIVACY:
+        case IDC_NOTICES: return paint::Button(draw, 0, false, g_app.fonts, Dpi());
+        case IDC_THEME_LIGHT:
+        case IDC_THEME_DARK:
+        case IDC_THEME_SYSTEM: return paint::Segment(draw, g_app.fonts, Dpi());
+        case IDC_SHOWPREVIEW:
+        case IDC_AUTOSTART:
+        case IDC_RUNATLOGIN: return paint::theme.dark ? paint::CheckBox(draw, Dpi()) : CDRF_DODEFAULT;
+    }
+    return CDRF_DODEFAULT;
+}
+
+LRESULT CALLBACK TabsProc(HWND tabs, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR) {
+    switch (message) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps{};
+            const HDC dc = BeginPaint(tabs, &ps);
+            paint::Tabs(tabs, dc, kTabGlyphs, g_app.fonts, Dpi());
+            EndPaint(tabs, &ps);
+            return 0;
+        }
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+        case WM_UPDATEUISTATE:
+            InvalidateRect(tabs, nullptr, FALSE);
+            break;
+    }
+    return DefSubclassProc(tabs, message, wParam, lParam);
 }
 
 void ApplyTexts() {
@@ -456,9 +763,7 @@ void ApplyTexts() {
     SetItemText(IDC_EXIT, t.exitButton);
 
     const HWND tabs = Item(IDC_TABS);
-    const wchar_t* names[kPages] = {t.tabVideo, t.tabSettings, t.tabAbout};
-    // Wider tabs. Only the width: changing the padding moves the labels down and cuts them off.
-    TabCtrl_SetMinTabWidth(tabs, MulDiv(80, static_cast<int>(GetDpiForWindow(g_app.window)), 96));
+    const wchar_t* names[kPages] = {t.tabVideo, t.tabGuide, t.tabSettings, t.tabAbout};
     for (int i = 0; i < kPages; ++i) {
         TCITEMW item{};
         item.mask = TCIF_TEXT;
@@ -466,12 +771,23 @@ void ApplyTexts() {
         if (i < TabCtrl_GetItemCount(tabs)) TabCtrl_SetItem(tabs, i, &item);
         else TabCtrl_InsertItem(tabs, i, &item);
     }
-    FitTabStrip();
+    InvalidateRect(tabs, nullptr, TRUE);
 
     SetItemText(IDC_PREVIEW_LABEL, t.previewLabel);
     SetItemText(IDC_SHOWPREVIEW, t.showPreview);
-    SetItemText(IDC_HELP_LABEL, t.helpLabel);
-    SetItemText(IDC_HELPTEXT, t.help);
+    for (int i = 0; i < 4; ++i) {
+        wchar_t step[40];
+        swprintf_s(step, t.stepLabel, i + 1);
+        SetItemText(IDC_STEP_LABEL1 + i, step);
+        SetItemText(IDC_STEP1 + i, t.steps[i]);
+    }
+    SetItemText(IDC_TIPS_LABEL, t.tipsLabel);
+    SetItemText(IDC_TIPS, t.tips);
+    SetItemText(IDC_TROUBLE, t.troubleButton);
+    SetItemText(IDC_THEME_LABEL, t.themeLabel);
+    SetItemText(IDC_THEME_LIGHT, t.themeLight);
+    SetItemText(IDC_THEME_DARK, t.themeDark);
+    SetItemText(IDC_THEME_SYSTEM, t.themeSystem);
     SetItemText(IDC_VIDEO_NETWORK, t.networkButton);
 
     SetItemText(IDC_GROUP_GENERAL, t.groupGeneral);
@@ -480,8 +796,6 @@ void ApplyTexts() {
     SetItemText(IDC_AUTOSTART, t.autoStart);
     SetItemText(IDC_RUNATLOGIN, t.runAtLogin);
     SetItemText(IDC_CLOSE_NOTE, t.closeNote);
-    SetItemText(IDC_GROUP_NETWORK, t.groupNetwork);
-    SetItemText(IDC_NETWORK, t.networkButton);
 
     wchar_t version[600];
     swprintf_s(version, t.aboutText, TUMON_VERSION_STRING);
@@ -592,10 +906,26 @@ std::wstring ItemText(HWND dialog, int id) {
     return text;
 }
 
-INT_PTR CALLBACK NetworkDialog(HWND window, UINT message, WPARAM wParam, LPARAM) {
+INT_PTR CALLBACK NetworkDialog(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     const tumon::Strings& t = *g_app.text;
     switch (message) {
+        case WM_CTLCOLORDLG:
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLORBTN:
+        case WM_CTLCOLOREDIT:
+            if (!paint::theme.dark || paint::HighContrast()) break;
+            return reinterpret_cast<INT_PTR>(ControlColor(reinterpret_cast<HDC>(wParam), reinterpret_cast<HWND>(lParam),
+                                                          message == WM_CTLCOLOREDIT ? WM_CTLCOLORLISTBOX : message));
+        case WM_NOTIFY: {
+            const NMHDR& header = *reinterpret_cast<const NMHDR*>(lParam);
+            if (header.code != NM_CUSTOMDRAW || !paint::theme.dark) break;
+            SetWindowLongPtrW(window, DWLP_MSGRESULT,
+                              paint::Button(*reinterpret_cast<const NMCUSTOMDRAW*>(lParam), 0, header.idFrom == IDOK,
+                                            g_app.fonts, Dpi()));
+            return TRUE;
+        }
         case WM_INITDIALOG:
+            DarkTitleBar(window);
             SetWindowTextW(window, t.networkTitle);
             SetDlgItemTextW(window, IDC_NET_ADDRESS_LABEL, t.networkAddress);
             SetDlgItemTextW(window, IDC_NET_USER_LABEL, t.networkUser);
@@ -782,22 +1112,31 @@ INT_PTR CALLBACK PageDialog(HWND page, UINT message, WPARAM wParam, LPARAM lPara
         case WM_DRAWITEM:
             SendMessageW(GetParent(page), message, wParam, lParam);
             return TRUE;
+        case WM_NOTIFY:
+            SetWindowLongPtrW(page, DWLP_MSGRESULT, SendMessageW(GetParent(page), message, wParam, lParam));
+            return TRUE;
+        case WM_ERASEBKGND:
+            PaintPage(page, reinterpret_cast<HDC>(wParam));
+            SetWindowLongPtrW(page, DWLP_MSGRESULT, 1);
+            return TRUE;
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLORBTN:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+            return reinterpret_cast<INT_PTR>(
+                ControlColor(reinterpret_cast<HDC>(wParam), reinterpret_cast<HWND>(lParam), message));
     }
     return FALSE;
 }
 
-// Creates the pages and puts them right after the tabs in the Tab key order.
+// Creates the pages and puts them after the source row and before the status in the Tab key order.
 void CreatePages(HWND window) {
-    const HWND tabs = GetDlgItem(window, IDC_TABS);
-    RECT strip{};
-    GetWindowRect(tabs, &strip);
-    MapWindowPoints(HWND_DESKTOP, window, reinterpret_cast<POINT*>(&strip), 2);
-    HWND after = tabs;
+    HWND after = GetDlgItem(window, IDC_STARTSTOP);  // the last of the source row
     for (int i = 0; i < kPages; ++i) {
         const HWND page = CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(kPageIds[i]), window, PageDialog, 0);
-        RECT gap{0, 0, 0, 2};
-        MapDialogRect(window, &gap);
-        SetWindowPos(page, after, strip.left, strip.bottom + gap.bottom, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        RECT at{kPageLeft, kPageTop, 0, 0};
+        MapDialogRect(window, &at);
+        SetWindowPos(page, after, at.left, at.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
         g_app.pages[i] = page;
         after = page;
     }
@@ -817,16 +1156,27 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     switch (message) {
         case WM_INITDIALOG: {
             g_app.window = window;
+            tumon::LoadIdleArt(GetModuleHandleW(nullptr), &g_app.art, &g_app.artWidth, &g_app.artHeight);
             CreatePages(window);
+            SetWindowSubclass(GetDlgItem(window, IDC_TABS), TabsProc, 1, 0);
+            // The app paints the tabs itself; without this Windows adds its own hover animation over them, which
+            // flickers.
+            SetWindowTheme(GetDlgItem(window, IDC_TABS), L"", L"");
             SendMessageW(window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(AppIcon(false)));
             SendMessageW(window, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(AppIcon(true)));
             TrayAdd();
             Button_SetCheck(Item(IDC_AUTOSTART), g_app.settings.startSendingOnOpen ? BST_CHECKED : BST_UNCHECKED);
             Button_SetCheck(Item(IDC_RUNATLOGIN), tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
             Button_SetCheck(Item(IDC_SHOWPREVIEW), g_app.settings.showPreview ? BST_CHECKED : BST_UNCHECKED);
+            ApplyHeaderStyle();
+            CheckRadioButton(g_app.pages[kSettingsTab], IDC_THEME_LIGHT, IDC_THEME_SYSTEM,
+                             g_app.settings.theme == L"dark"     ? IDC_THEME_DARK
+                             : g_app.settings.theme == L"system" ? IDC_THEME_SYSTEM
+                                                                 : IDC_THEME_LIGHT);
             RefreshSources();
             ApplyTexts();
-            ApplyHeaderStyle();
+            ApplyTheme();
+            Relayout();
             ShowTab(0);
             // Only a camera starts by itself. A screen or window is shared only when the user presses Start.
             if (g_app.settings.startSendingOnOpen && g_app.installed && SelectedSource() &&
@@ -834,7 +1184,8 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                  (SelectedSource()->kind == tumon::SourceKind::Network && !g_app.settings.networkAddress.empty()))) {
                 StartSending();
             }
-            return TRUE;  // let the dialog set the focus on the first control
+            SetFocus(Item(IDC_CAMERA));  // the tabs come first in the Tab order, but the source is what people change
+            return FALSE;
         }
 
         case WM_COMMAND:
@@ -868,7 +1219,6 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     Button_SetCheck(Item(IDC_RUNATLOGIN), tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
                     return TRUE;
                 }
-                case IDC_NETWORK:
                 case IDC_VIDEO_NETWORK:
                     NetworkSettings();
                     return TRUE;
@@ -887,6 +1237,19 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                         if (!g_app.sending) RefreshSources();  // screen and window labels are translated
                     }
                     return TRUE;
+                case IDC_THEME_LIGHT:
+                case IDC_THEME_DARK:
+                case IDC_THEME_SYSTEM: {
+                    const std::wstring choice = LOWORD(wParam) == IDC_THEME_DARK     ? L"dark"
+                                                : LOWORD(wParam) == IDC_THEME_SYSTEM ? L"system"
+                                                                                     : L"light";
+                    if (choice != g_app.settings.theme) {
+                        g_app.settings.theme = choice;
+                        tumon::SaveSettings(g_app.settings);
+                        ApplyTheme();
+                    }
+                    return TRUE;
+                }
                 case IDC_RELEASES:
                     OpenWeb(L"https://github.com/SkillsHUB-Electronics/tumon/releases");
                     return TRUE;
@@ -896,12 +1259,15 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 case IDC_NOTICES:
                     OpenWeb(L"https://github.com/SkillsHUB-Electronics/tumon/blob/main/THIRD_PARTY_NOTICES.md");
                     return TRUE;
+                case IDC_TROUBLE:
+                    OpenWeb(L"https://github.com/SkillsHUB-Electronics/tumon/blob/main/docs/troubleshooting.md");
+                    return TRUE;
                 case IDM_TRAY_OPEN:
                     ShowMainWindow();
                     return TRUE;
                 case IDM_TRAY_SETTINGS:
                     ShowMainWindow();
-                    ShowTab(1);
+                    ShowTab(kSettingsTab);
                     return TRUE;
                 case IDC_EXIT:
                 case IDM_TRAY_EXIT:
@@ -919,12 +1285,37 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 ShowTab(TabCtrl_GetCurSel(header.hwndFrom));
                 return TRUE;
             }
-            if (header.idFrom == IDC_STARTSTOP && header.code == NM_CUSTOMDRAW) {
-                SetWindowLongPtrW(window, DWLP_MSGRESULT, DrawMainButton(*reinterpret_cast<const NMCUSTOMDRAW*>(lParam)));
+            if (header.code == NM_CUSTOMDRAW) {
+                SetWindowLongPtrW(window, DWLP_MSGRESULT, PaintButton(*reinterpret_cast<const NMCUSTOMDRAW*>(lParam)));
                 return TRUE;
             }
             break;
         }
+
+        case WM_ERASEBKGND:
+            PaintMain(reinterpret_cast<HDC>(wParam));
+            SetWindowLongPtrW(window, DWLP_MSGRESULT, 1);
+            return TRUE;
+
+        case WM_CTLCOLORSTATIC:
+        case WM_CTLCOLORBTN:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+            return reinterpret_cast<INT_PTR>(
+                ControlColor(reinterpret_cast<HDC>(wParam), reinterpret_cast<HWND>(lParam), message));
+
+        // High contrast turned on or off.
+        case WM_SYSCOLORCHANGE:
+            ApplyTheme();
+            break;
+
+        // Windows switched between light and dark.
+        case WM_SETTINGCHANGE:
+            if (lParam && g_app.settings.theme == L"system" &&
+                wcscmp(reinterpret_cast<const wchar_t*>(lParam), L"ImmersiveColorSet") == 0) {
+                ApplyTheme();
+            }
+            break;
 
         // The dialog manager rescales the controls itself; the header's own fonts and icon follow afterwards.
         case WM_DPICHANGED:
@@ -933,8 +1324,8 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 
         case WM_APP_RESTYLE:
             ApplyHeaderStyle();
-            FitTabStrip();
-            UpdatePreview();
+            Relayout();
+                    UpdatePreview();
             return TRUE;
 
         case WM_CLOSE:
@@ -985,9 +1376,22 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             }
             break;
 
+        // Never smaller than the design size.
+        case WM_GETMINMAXINFO: {
+            if (!g_app.window) break;
+            RECT least = Units(RECT{0, 0, kDesign.cx, kDesign.cy});
+            AdjustWindowRectExForDpi(&least, static_cast<DWORD>(GetWindowLongW(window, GWL_STYLE)), FALSE,
+                                     static_cast<DWORD>(GetWindowLongW(window, GWL_EXSTYLE)), static_cast<UINT>(Dpi()));
+            MINMAXINFO& limits = *reinterpret_cast<MINMAXINFO*>(lParam);
+            limits.ptMinTrackSize = POINT{least.right - least.left, least.bottom - least.top};
+            return TRUE;
+        }
+
         // Shown, hidden, minimized or restored: look again once Windows has finished changing the window.
-        case WM_SHOWWINDOW:
         case WM_SIZE:
+            if (wParam != SIZE_MINIMIZED && g_app.pages[kPages - 1]) Relayout();
+            [[fallthrough]];
+        case WM_SHOWWINDOW:
             PostMessageW(window, WM_APP_PREVIEW_UPDATE, 0, 0);
             break;
 
@@ -1033,7 +1437,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR c
 
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_TAB_CLASSES};
     InitCommonControlsEx(&controls);
-    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) || FAILED(MFStartup(MF_VERSION))) {
+    if (!paint::Startup() || FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) || FAILED(MFStartup(MF_VERSION))) {
         MessageBoxW(nullptr, L"Tumon could not start Windows Media Foundation.", L"Tumon", MB_ICONERROR);
         return 1;
     }
@@ -1066,6 +1470,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR c
 
     MFShutdown();
     CoUninitialize();
+    paint::Shutdown();
     if (instanceMutex) CloseHandle(instanceMutex);
     return 0;
 }

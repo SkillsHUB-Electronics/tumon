@@ -8,10 +8,22 @@ All notable changes to Tumon are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
-- **Rearranged window**, following the sister project Tapis: a header with the logo, the source and a large Start/Stop
-  button always on top, tabs **Video**, **Settings** and **About**, and the status (with a word for the state) at the
-  bottom. Language, start-up options and the network camera's settings are on *Settings*; the preview is larger. Still
-  standard Windows controls; the main button is painted in an accent colour except with high contrast. No dark theme.
+- **New look**, from the maintainer's sketch and the sister project Tapis: a header with the logo, a row of tabs of its
+  own (**Video**, **Guide**, **Settings**, **About**; room for more), the source card, a wide preview that shows the
+  camera's idle artwork while nothing is sent, and a status card with a dot and a word for the state. In the source
+  card the list and the network camera's button have one size, and Refresh and Start are as tall as both; the network
+  button is greyed out unless that camera is chosen. The TeamTalk instructions moved to the *Guide* tab. *Exit* is on
+  *Settings*.
+- **Theme:** *Light* (default), *Dark* or *System* on the *Settings* tab. The controls are still standard Windows
+  controls; the app paints them (`cpp/app/paint.cpp`), and with high contrast Windows draws them itself. In the dark
+  theme the lists and scroll bars use theme names that Microsoft does not document, and the tray menu and message
+  boxes stay light.
+- **The window can be resized and maximized** (never smaller than before): the preview, text boxes, source list and
+  buttons use the extra room.
+- Changing tabs no longer shows half-drawn pages in a large window. Recording the screen during ten changes with the
+  window maximized: before, 8 showed an in-between picture and settling took about 300 ms; after, none and about 50 ms.
+- Buttons and tabs are drawn off screen first and the tab control's own hover animation is off, to stop them blinking
+  under the pointer (built and tests pass; not yet confirmed with a mouse).
 - **Tray menu** can choose the source and open *Settings*. A screen or window chosen there still needs *Start*.
 - **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources; the *About* tab lists the shortcuts.
 - The preview now also releases the camera while another tab than *Video* is open.

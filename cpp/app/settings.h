@@ -16,6 +16,7 @@ struct Settings {
     std::wstring networkPassword;    // stored encrypted (DPAPI, this Windows user only)
     bool startSendingOnOpen = false;     // press Start automatically
     std::wstring language = L"auto";     // "auto", "en" or "id"
+    std::wstring theme = L"light";       // "light", "dark" or "system"
     bool trayHintShown = false;          // the "still running" balloon was shown once
     bool showPreview = true;             // show the camera picture in the window while sending
 };
