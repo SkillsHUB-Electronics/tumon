@@ -38,11 +38,20 @@ struct Strings {
     const wchar_t* previewOff;
     const wchar_t* previewWaiting;
     const wchar_t* previewShowing;     // %s camera
-    const wchar_t* statusPreviewOnly;  // %s camera, %u width, %u height
+    const wchar_t* statusPreviewOnly;  // %s source, %u width, %u height
+
+    const wchar_t* sourceMainScreen;  // %d number, %d width, %d height
+    const wchar_t* sourceScreen;      // %d number, %d width, %d height
+    const wchar_t* sourceWindow;      // %s window title
+    const wchar_t* statusWaitingScreen;
+    const wchar_t* statusCaptureProblem;  // %08X error
+    const wchar_t* statusWindowGone;
+    const wchar_t* statusMinimized;
+    const wchar_t* statusSourceChanged;
 };
 
 inline const Strings kEnglish = {
-    L"&Camera source:",
+    L"Video sour&ce:",
     L"&Refresh list",
     L"&Start",
     L"S&top",
@@ -60,7 +69,7 @@ inline const Strings kEnglish = {
     L"Tumon is still running",
     L"Tumon is in the notification area. Open it there, or choose Exit to stop it.",
 
-    L"Stopped. Press Start to send your camera to TeamTalk.",
+    L"Stopped. Press Start to send your video to TeamTalk.",
     L"Ready. Your camera turns on when an app (such as TeamTalk) uses Tumon Camera.",
     L"Sending %s at %ux%u.",
     L" About %.0f pictures per second.",
@@ -69,19 +78,28 @@ inline const Strings kEnglish = {
     L"The chosen camera is not connected. Tumon is looking for it.",
     L"Another Tumon program is already sending a camera. Close it first.",
     L"Tumon Camera is not installed on this PC. Run the Tumon installer again.",
-    L"No camera found. Connect a camera, then choose Refresh list.",
+    L"No video source found. Connect a camera, then choose Refresh list.",
 
     L"Preview:",
-    L"Show pre&view (turns the camera on)",
-    L"Press Start to see your camera.",
+    L"Show pre&view",
+    L"Press Start to see the picture.",
     L"Preview is turned off.",
-    L"Waiting for the camera...",
+    L"Waiting for the picture...",
     L"Preview of %s",
     L"%s is on at %ux%u for the preview. No app is using Tumon Camera yet.",
+
+    L"Screen %d, main (%dx%d)",
+    L"Screen %d (%dx%d)",
+    L"Window: %s",
+    L"Ready. Sharing starts when an app (such as TeamTalk) uses Tumon Camera.",
+    L"The screen or window could not be captured (error 0x%08X). Tumon will try again.",
+    L"The chosen window is closed. Choose another source and press Start.",
+    L"The shared window is minimized, so the picture does not change. Restore the window.",
+    L"Source changed and sending stopped. Press Start to share the new source.",
 };
 
 inline const Strings kIndonesian = {
-    L"Sumber &kamera:",
+    L"Sumber &video:",
     L"Muat &ulang daftar",
     L"&Mulai",
     L"&Hentikan",
@@ -99,7 +117,7 @@ inline const Strings kIndonesian = {
     L"Tumon masih berjalan",
     L"Tumon ada di area notifikasi. Buka dari sana, atau pilih Keluar untuk menghentikannya.",
 
-    L"Berhenti. Tekan Mulai untuk mengirim kamera Anda ke TeamTalk.",
+    L"Berhenti. Tekan Mulai untuk mengirim video Anda ke TeamTalk.",
     L"Siap. Kamera Anda menyala saat ada aplikasi (misalnya TeamTalk) memakai Tumon Camera.",
     L"Mengirim %s pada %ux%u.",
     L" Sekitar %.0f gambar per detik.",
@@ -108,15 +126,24 @@ inline const Strings kIndonesian = {
     L"Kamera yang dipilih tidak tersambung. Tumon sedang mencarinya.",
     L"Program Tumon lain sudah mengirim kamera. Tutup dulu program itu.",
     L"Tumon Camera belum terpasang di PC ini. Jalankan lagi pemasang Tumon.",
-    L"Kamera tidak ditemukan. Sambungkan kamera, lalu pilih Muat ulang daftar.",
+    L"Sumber video tidak ditemukan. Sambungkan kamera, lalu pilih Muat ulang daftar.",
 
     L"Pratinjau:",
-    L"Tampilkan prat&injau (kamera menyala)",
-    L"Tekan Mulai untuk melihat kamera Anda.",
+    L"Tampilkan prat&injau",
+    L"Tekan Mulai untuk melihat gambarnya.",
     L"Pratinjau dimatikan.",
-    L"Menunggu kamera...",
+    L"Menunggu gambar...",
     L"Pratinjau %s",
     L"%s menyala pada %ux%u untuk pratinjau. Belum ada aplikasi yang memakai Tumon Camera.",
+
+    L"Layar %d, utama (%dx%d)",
+    L"Layar %d (%dx%d)",
+    L"Jendela: %s",
+    L"Siap. Berbagi dimulai saat ada aplikasi (misalnya TeamTalk) memakai Tumon Camera.",
+    L"Layar atau jendela tidak dapat ditangkap (kesalahan 0x%08X). Tumon akan mencoba lagi.",
+    L"Jendela yang dipilih sudah ditutup. Pilih sumber lain lalu tekan Mulai.",
+    L"Jendela yang dibagikan sedang diminimalkan, jadi gambarnya tidak berubah. Tampilkan lagi jendelanya.",
+    L"Sumber diganti dan pengiriman dihentikan. Tekan Mulai untuk membagikan sumber baru.",
 };
 
 }  // namespace tumon

@@ -36,11 +36,16 @@ add_executable(tumon_vcam_ctl tools/vcam_ctl.cpp)
 target_link_libraries(tumon_vcam_ctl PRIVATE mfplat mf mfuuid mfsensorgroup ole32)
 
 # The feeder engine, shared by the app and the console tool.
-add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/channel/frame_channel.cpp)
-target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32)
+add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/feeder/screen_capture.cpp src/feeder/bgra_fit.cpp
+            src/source/frame_generator.cpp src/channel/frame_channel.cpp)
+target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32 user32 d3d11 dwmapi windowsapp)
 
 add_executable(tumon_feeder tools/feeder.cpp)
 target_link_libraries(tumon_feeder PRIVATE tumon_feeder_core)
+
+# Needs an interactive desktop, so it is run by hand and is not a CTest test.
+add_executable(tumon_capture_test tools/capture_test.cpp)
+target_link_libraries(tumon_capture_test PRIVATE tumon_feeder_core gdi32)
 
 # --- the app ----------------------------------------------------------------------------------------
 add_executable(tumon WIN32 app/main.cpp app/settings.cpp app/tumon.rc src/source/yuy2_scaler.cpp)
@@ -59,6 +64,9 @@ add_dependencies(tumon_selftest tumon_source)
 enable_testing()
 add_executable(test_frame_generator tests/test_frame_generator.cpp src/source/frame_generator.cpp)
 add_test(NAME frame_generator COMMAND test_frame_generator)
+
+add_executable(test_bgra_fit tests/test_bgra_fit.cpp src/feeder/bgra_fit.cpp)
+add_test(NAME bgra_fit COMMAND test_bgra_fit)
 
 add_executable(test_idle_screen tests/test_idle_screen.cpp src/source/idle_screen.cpp)
 add_test(NAME idle_screen COMMAND test_idle_screen)

@@ -1,4 +1,5 @@
-// The engine that reads a real camera and feeds Tumon Camera through the frame channel. Used by the app
+// The engine that reads a video source (a real camera, a screen or a window) and feeds Tumon Camera through the
+// frame channel. Used by the app
 // (tumon.exe) and by the console tool (tumon_feeder.exe).
 //
 // It runs on its own thread. The real camera is opened only while some program is using Tumon Camera, or while the
@@ -22,8 +23,14 @@ std::vector<std::wstring> ListSourceCameras();
 // True if Windows lists a camera called "Tumon Camera" (the virtual camera is installed).
 bool IsTumonCameraInstalled();
 
+enum class SourceKind { Camera, Screen, Window };
+
 struct FeederOptions {
-    std::wstring camera;  // name, or part of it, as returned by ListSourceCameras()
+    SourceKind kind = SourceKind::Camera;
+    HMONITOR monitor = nullptr;  // for SourceKind::Screen (see screen_capture.h)
+    HWND window = nullptr;       // for SourceKind::Window
+    // Camera: its name, or part of it, as returned by ListSourceCameras(). Screen or window: a name to show.
+    std::wstring camera;
     UINT32 width = 1280;
     UINT32 height = 720;
     UINT32 fps = 30;
@@ -51,6 +58,7 @@ struct FeederStatus {
     long consumers = 0;
     HRESULT error = S_OK;
     uint64_t sent = 0;
+    bool minimized = false;  // the captured window is minimized: the picture does not change
 };
 
 class CameraFeeder {

@@ -14,6 +14,10 @@ sends data anywhere.*
   *Start*, the window is visible and *Show preview* is ticked, the camera is on even if no other program uses it.
   Hiding or minimizing the window, pressing *Stop* or unticking the box ends that. The preview is only drawn on your
   screen; it is not saved or sent anywhere.
+- **Screen and window sharing (next version, not in 0.2.0).** When you choose a screen or window and press *Start*,
+  everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever
+  sees your video. Sharing never starts by itself, ends when you press *Stop* or close the shared window, and window
+  titles are not saved.
 - **No accounts, no analytics, no advertising identifiers.**
 - **Settings** (chosen camera, whether to start sending when Tumon opens, language) are stored locally for your Windows
   user in the registry. "Open Tumon when I sign in" adds one entry to your user's Run key; unticking it removes it.

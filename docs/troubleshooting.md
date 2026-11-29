@@ -19,6 +19,15 @@
   Tumon logo with a turning circle (version 0.1.0 shows colour bars instead).
 - Another app may be using the physical webcam exclusively; close it, or choose a different source.
 
+## Sharing a screen or window (next version)
+
+- A yellow border around the screen or window is Windows showing that it is being captured.
+- Black picture: some video services protect their picture from capture; Tumon cannot change that.
+- The picture does not change: a minimized window sends no new pictures. Restore it.
+- Text unreadable at the other end: enlarge the text, share one window instead of the whole screen, or choose a larger
+  video size and bitrate in TeamTalk.
+- No sound: Tumon sends pictures only.
+
 ## The picture is delayed or choppy
 
 - Lower the resolution or frame rate in Tumon. TeamTalk sends small video anyway.

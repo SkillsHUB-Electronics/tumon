@@ -44,12 +44,17 @@ Key facts that are easy to miss:
   installer. The app has a preview (not yet released): it holds the camera
   open only while Start is on, the window is visible and *Show preview* is ticked. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
   tables in `cpp/app/strings.h` (English and Bahasa Indonesia).
+- **Sources (not yet released):** camera, screen or window ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)
+  lists the privacy rules: never share by itself, switching or a closed window stops sending, titles not saved).
+  RTSP is wanted next and needs its own ADR. Other programs and AI will later **control** Tumon (like `tapisctl`),
+  not send pictures (maintainer's decision, 2026-11-29).
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
   `assets/idle`, prepared by `tools/make_idle.py` (the spinner position constants there and in `idle_screen.cpp` must
   match). Colour bars are only the fallback if the artwork cannot be loaded.
 - **Open: who may write to the frame channel.** Any signed-in user's program can (SECURITY.md). Options were put to
   the maintainer (keep as documented; limit to one account; verified pipe); the recommendation was to keep it for now
-  and revisit together with code signing. No choice has been made.
+  and revisit together with code signing. No choice has been made, though other programs only need to control
+  Tumon, which favours closing the channel to everyone but Tumon later.
 - **Do not copy code, names or assets from Iriun, OBS or SplitCam.** Study behaviour, write our own.
   Microsoft's VCamSample (MIT) is the permitted reference for the Media Foundation pattern; credit it
   in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) if code is adapted.

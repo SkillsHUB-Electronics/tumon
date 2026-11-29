@@ -81,6 +81,7 @@ in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision i
 | **Virtual camera** | "Tumon Camera" as a permanent Windows camera; YUY2, NV12, RGB32 and I420 at 320x240, 640x480 and 1280x720, 30 fps |
 | **Sources** | A laptop camera (USB webcams are not yet tested) |
 | **Picture** | Fitted into the chosen size without stretching |
+| **Next version** | Preview in the app window; share a screen or an application window (not yet in a release) |
 | **App** | Camera list, Start and Stop, tray icon, start sending on open, open at sign-in |
 | **Interface** | English and Bahasa Indonesia; not yet tried by a screen-reader user |
 | **TeamTalk** | Listed by TeamTalk 5.23, resolution list filled, video received by a second PC |

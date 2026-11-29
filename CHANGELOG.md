@@ -8,6 +8,14 @@ All notable changes to Tumon are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Share a screen or a window.** The source list now offers cameras, screens and open windows (a browser, a
+  presentation), captured with Windows.Graphics.Capture and sent as Tumon Camera at 1280x720
+  ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)). A screen or window is shared only after pressing
+  *Start*; switching to or from one stops sending; closing the shared window stops sending; window titles are not saved.
+  `tumon_feeder` has `--screen N` and `--window TITLE`. Checked with the new `bgra_fit` unit test and with
+  `tumon_capture_test`, which captures a window it creates itself (correct colours, about 30 pictures per second,
+  a closed window reported). In the app, run from a build folder, the chosen window or screen shows in the preview (user-reported). **Not yet
+  reported: how it looks and reads in TeamTalk.**
 - **Preview in the app window.** After *Start*, `Tumon.exe` shows what the camera sees, next to the controls, even
   before any program uses Tumon Camera. A *Show preview* check box (on by default) turns it off. The camera is held open
   for the preview only while the window is visible; hiding or minimizing it releases the camera unless another program

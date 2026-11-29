@@ -70,6 +70,9 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
   ticked) and the live picture shows (user report). Still to check: the camera light goes off when the window is
   hidden or minimized, preview and TeamTalk together, CPU use.
 - [ ] Say in text whether anyone is in the picture, for users who cannot see the preview.
+- [ ] Screen and window sources: built, checked with a test window, and a chosen source shows in the preview (user
+  report). Still: see it in TeamTalk, check readability, CPU use and screen-reader use of the source list.
+- [ ] RTSP camera source: choose a library and licence, store passwords safely, update the privacy policy (new ADR).
 - [x] Fallback picture when no source is active: the Tumon artwork with a turning circle (automated tests; seen in
   TeamTalk on the build PC, user report; part of 0.2.0).
 - [ ] Installer (Inno Setup): registers and unregisters the camera cleanly; code-signed.
@@ -92,7 +95,6 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
 
 ## Milestone 4: polish and release (planned)
 
-- [ ] Screen or window source.
 - [ ] Documentation with screenshots, troubleshooting from real reports.
 - [ ] First public release `0.1.0`.
 

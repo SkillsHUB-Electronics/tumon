@@ -40,6 +40,7 @@ Settings LoadSettings() {
     HKEY key = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kKey, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) return s;
     s.camera = ReadString(key, L"Camera", s.camera);
+    s.screen = ReadString(key, L"Screen", s.screen);
     s.startSendingOnOpen = ReadBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     s.language = ReadString(key, L"Language", s.language);
     s.trayHintShown = ReadBool(key, L"TrayHintShown", s.trayHintShown);
@@ -52,6 +53,7 @@ void SaveSettings(const Settings& s) {
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return;
     WriteString(key, L"Camera", s.camera);
+    WriteString(key, L"Screen", s.screen);
     WriteBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     WriteString(key, L"Language", s.language);
     WriteBool(key, L"TrayHintShown", s.trayHintShown);

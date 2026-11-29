@@ -4,6 +4,8 @@
 //   tumon_feeder.exe --list                         list the cameras that can be used
 //   tumon_feeder.exe --device NAME                  feed from the camera whose name contains NAME
 //   tumon_feeder.exe --index N                      feed from camera number N of the --list output
+//   tumon_feeder.exe --screen N                     share screen number N (0 is the main screen)
+//   tumon_feeder.exe --window TITLE                 share the first window whose title contains TITLE
 //   options: --width W --height H --fps F           preferred picture (default 1280x720 at 30)
 //            --seconds N                            stop after N seconds
 //            --always                               keep the camera on even when nobody uses Tumon Camera
@@ -20,6 +22,7 @@
 #include <vector>
 
 #include "../src/feeder/camera_feeder.h"
+#include "../src/feeder/screen_capture.h"
 
 namespace {
 
@@ -59,6 +62,8 @@ int wmain(int argc, wchar_t** argv) {
     tumon::FeederOptions options;
     bool list = false;
     int index = -1;
+    int screen = -1;
+    std::wstring windowTitle;
     int seconds = 0;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
@@ -66,6 +71,8 @@ int wmain(int argc, wchar_t** argv) {
         if (a == L"--list") list = true;
         else if (a == L"--device") options.camera = next();
         else if (a == L"--index") index = _wtoi(next());
+        else if (a == L"--screen") screen = _wtoi(next());
+        else if (a == L"--window") windowTitle = next();
         else if (a == L"--width") options.width = static_cast<UINT32>(_wtoi(next()));
         else if (a == L"--height") options.height = static_cast<UINT32>(_wtoi(next()));
         else if (a == L"--fps") options.fps = static_cast<UINT32>(_wtoi(next()));
@@ -75,11 +82,13 @@ int wmain(int argc, wchar_t** argv) {
             list = false;
             options.camera.clear();
             index = -1;
+            screen = -1;
+            windowTitle.clear();
             break;
         }
     }
-    if (!list && options.camera.empty() && index < 0) {
-        wprintf(L"Usage: tumon_feeder.exe --list | --device NAME | --index N  [--width W --height H --fps F --seconds N --always]\n");
+    if (!list && options.camera.empty() && index < 0 && screen < 0 && windowTitle.empty()) {
+        wprintf(L"Usage: tumon_feeder.exe --list | --device NAME | --index N | --screen N | --window TITLE  [--width W --height H --fps F --seconds N --always]\n");
         return 64;
     }
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) || FAILED(MFStartup(MF_VERSION))) {
@@ -105,6 +114,30 @@ int wmain(int argc, wchar_t** argv) {
     }
     MFShutdown();
     CoUninitialize();
+
+    if (screen >= 0) {
+        const std::vector<tumon::ScreenInfo> screens = tumon::ListScreens();
+        if (static_cast<size_t>(screen) >= screens.size()) {
+            wprintf(L"There is no screen number %d.\n", screen);
+            return 2;
+        }
+        options.kind = tumon::SourceKind::Screen;
+        options.monitor = screens[screen].monitor;
+        options.camera = L"screen " + std::to_wstring(screen);
+    } else if (!windowTitle.empty()) {
+        for (const tumon::WindowInfo& w : tumon::ListWindows()) {
+            if (w.title.find(windowTitle) != std::wstring::npos) {
+                options.kind = tumon::SourceKind::Window;
+                options.window = w.window;
+                options.camera = w.title;
+                break;
+            }
+        }
+        if (!options.window) {
+            wprintf(L"No window title contains that text.\n");
+            return 2;
+        }
+    }
 
     SetConsoleCtrlHandler(OnCtrl, TRUE);
     std::atomic<bool> refused{false};

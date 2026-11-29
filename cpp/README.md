@@ -12,6 +12,8 @@ The Windows-side camera. **Status: Milestone 0 test camera**, not the final prod
 | `tumon_selftest.exe` | Loads the DLL directly (no registration, no administrator rights) and verifies every media type through a Media Foundation source reader: frame count, byte size, moving picture, 30 fps pacing, live pictures and the return to the logo picture. |
 | `tumon_mfinfo.exe` | Lists every Media Foundation video device with its **native** media types; can read frames from one. This is how we learned what Iriun, the Surface camera and the SplitCam driver really offer. |
 | `test_frame_generator.exe` | Unit checks for the picture generator (sizes, no buffer overrun, colours, bad arguments). |
+| `tumon_capture_test.exe` | Run by hand on a desktop: captures a window it creates itself and checks the picture and rate. |
+| `test_bgra_fit.exe` | Unit checks for fitting a captured picture into the output size. |
 | `test_idle_screen.exe` | Unit checks for the logo picture: scaling and cropping, the turning circle, bad arguments. |
 
 ## Layout
@@ -21,7 +23,8 @@ cpp/
 ├─ include/tumon/ids.h        CLSID and camera name
 ├─ app/                       Tumon.exe: dialog, tray icon, settings, strings (en, id), resources, manifest
 ├─ src/channel/               frame_channel.*: shared-memory protocol, source side and feeder side
-├─ src/feeder/                camera_feeder.*: the engine that reads a real camera (app and console tool)
+├─ src/feeder/                camera_feeder.*: the engine that reads a camera, screen or window (app and console tool);
+│                             screen_capture.* (Windows.Graphics.Capture), bgra_fit.* (fit into 1280x720)
 ├─ src/source/                the DLL (also yuy2_scaler.*: fit a live picture into the requested size)
 │  ├─ dllmain.cpp             DllGetClassObject, DllRegisterServer (HKLM), class factory
 │  ├─ activator.*             the COM class MFCreateVirtualCamera instantiates; hands out the source

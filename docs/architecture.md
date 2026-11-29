@@ -52,6 +52,8 @@
 - **Shared memory channel (original plan).** A named memory-mapped ring buffer with a header (version, width, height, format,
   frame counter) plus an event for new-frame signalling. The DLL treats it as untrusted: validate every field,
   bound every copy. Access limited to the signed-in user.
+- **Sources** ([ADR 0003](decisions/0003-screen-and-window-sources.md)): a camera, a screen or a window. The feeder
+  turns each into YUY2 for the channel, so the camera DLL does not care which it is. RTSP is planned.
 - **No producer.** The camera stays listed and outputs a clear fallback picture, so apps never fail to open it.
 - **Accessibility.** The app UI is built for keyboard and screen readers ([accessibility.md](accessibility.md)).
 - **Privacy.** No network code in the DLL. Phone streaming terminates in the app, on the local network only

@@ -7,6 +7,9 @@ namespace tumon {
 
 struct Settings {
     std::wstring camera;                 // chosen source camera (its name)
+    // The chosen screen (its device name), empty when a camera is chosen. A chosen window is never remembered:
+    // window titles can hold private things.
+    std::wstring screen;
     bool startSendingOnOpen = false;     // press Start automatically
     std::wstring language = L"auto";     // "auto", "en" or "id"
     bool trayHintShown = false;          // the "still running" balloon was shown once

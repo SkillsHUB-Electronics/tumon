@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../src/feeder/camera_feeder.h"
+#include "../src/feeder/screen_capture.h"
 #include "../src/source/yuy2_scaler.h"
 #include "resource.h"
 #include "settings.h"
@@ -40,7 +41,18 @@ constexpr wchar_t kInstanceMutex[] = L"Local\\TumonApp";
 UINT g_showMessage = 0;     // a second start asks the first one to show its window
 UINT g_taskbarCreated = 0;  // the taskbar restarted: add the icon again
 
+// One entry of the source list.
+struct Source {
+    tumon::SourceKind kind = tumon::SourceKind::Camera;
+    std::wstring label;   // shown in the list
+    std::wstring device;  // screens: the device name to remember
+    HMONITOR monitor = nullptr;
+    HWND window = nullptr;
+};
+
 struct App {
+    std::vector<Source> sources;
+    tumon::SourceKind sendingKind = tumon::SourceKind::Camera;
     HWND window = nullptr;
     tumon::Settings settings;
     const tumon::Strings* text = &tumon::kEnglish;
@@ -103,9 +115,11 @@ std::wstring DescribeStatus() {
     if (!g_app.installed) return t.statusNotInstalled;
     const tumon::FeederStatus& s = g_app.lastStatus;
     wchar_t buffer[600];
+    const bool camera = g_app.sendingKind == tumon::SourceKind::Camera;
     switch (g_app.sending ? s.state : tumon::FeederState::Stopped) {
-        case tumon::FeederState::Waiting: return t.statusWaiting;
+        case tumon::FeederState::Waiting: return camera ? t.statusWaiting : t.statusWaitingScreen;
         case tumon::FeederState::Streaming: {
+            if (s.minimized) return t.statusMinimized;
             if (s.consumers <= 0) {  // on only for the preview
                 swprintf_s(buffer, t.statusPreviewOnly, s.camera.c_str(), s.width, s.height);
                 return buffer;
@@ -119,9 +133,9 @@ std::wstring DescribeStatus() {
             return out;
         }
         case tumon::FeederState::CameraProblem:
-            swprintf_s(buffer, t.statusProblem, static_cast<unsigned>(s.error));
+            swprintf_s(buffer, camera ? t.statusProblem : t.statusCaptureProblem, static_cast<unsigned>(s.error));
             return buffer;
-        case tumon::FeederState::CameraMissing: return t.statusMissing;
+        case tumon::FeederState::CameraMissing: return camera ? t.statusMissing : t.statusWindowGone;
         case tumon::FeederState::AlreadyRunning: return t.statusAlreadyRunning;
         case tumon::FeederState::Stopped: break;
     }
@@ -288,34 +302,71 @@ void ApplyTexts() {
     UpdatePreview();
 }
 
-std::wstring SelectedCamera() {
+// The chosen entry of the source list, or nullptr.
+const Source* SelectedSource() {
     HWND combo = GetDlgItem(g_app.window, IDC_CAMERA);
     const int index = ComboBox_GetCurSel(combo);
-    if (index < 0) return L"";
-    std::wstring name(static_cast<size_t>(ComboBox_GetLBTextLen(combo, index)), L'\0');
-    ComboBox_GetLBText(combo, index, name.data());
-    return name;
+    if (index < 0 || static_cast<size_t>(index) >= g_app.sources.size()) return nullptr;
+    return &g_app.sources[index];
 }
 
-void RefreshCameras() {
+void RememberSource(const Source& source) {
+    if (source.kind == tumon::SourceKind::Camera) {
+        g_app.settings.camera = source.label;
+        g_app.settings.screen.clear();
+    } else if (source.kind == tumon::SourceKind::Screen) {
+        g_app.settings.screen = source.device;
+    } else {
+        return;  // windows are not remembered
+    }
+    tumon::SaveSettings(g_app.settings);
+}
+
+// Cameras first, then screens, then the windows that are open now.
+void RefreshSources() {
     g_app.installed = tumon::IsTumonCameraInstalled();
-    HWND combo = GetDlgItem(g_app.window, IDC_CAMERA);
-    ComboBox_ResetContent(combo);
+    const tumon::Strings& t = *g_app.text;
+    const Source* current = SelectedSource();
+    const HWND keepWindow = current ? current->window : nullptr;
+
+    std::vector<Source> sources;
     int selected = -1;
     for (const std::wstring& name : tumon::ListSourceCameras()) {
-        const int index = ComboBox_AddString(combo, name.c_str());
-        if (name == g_app.settings.camera) selected = index;
+        if (g_app.settings.screen.empty() && name == g_app.settings.camera) selected = static_cast<int>(sources.size());
+        sources.push_back({tumon::SourceKind::Camera, name, L"", nullptr, nullptr});
     }
     // Keep showing a saved camera that is unplugged right now: the feeder waits for it.
-    if (selected < 0 && !g_app.settings.camera.empty()) selected = ComboBox_AddString(combo, g_app.settings.camera.c_str());
-    if (selected < 0 && ComboBox_GetCount(combo) > 0) selected = 0;
+    if (selected < 0 && g_app.settings.screen.empty() && !g_app.settings.camera.empty()) {
+        selected = static_cast<int>(sources.size());
+        sources.push_back({tumon::SourceKind::Camera, g_app.settings.camera, L"", nullptr, nullptr});
+    }
+    int number = 0;
+    for (const tumon::ScreenInfo& screen : tumon::ListScreens()) {
+        wchar_t label[100];
+        swprintf_s(label, screen.primary ? t.sourceMainScreen : t.sourceScreen, ++number, screen.width, screen.height);
+        if (screen.device == g_app.settings.screen) selected = static_cast<int>(sources.size());
+        sources.push_back({tumon::SourceKind::Screen, label, screen.device, screen.monitor, nullptr});
+    }
+    for (const tumon::WindowInfo& window : tumon::ListWindows()) {
+        wchar_t label[300];
+        _snwprintf_s(label, _TRUNCATE, t.sourceWindow, window.title.c_str());
+        if (window.window == keepWindow) selected = static_cast<int>(sources.size());
+        sources.push_back({tumon::SourceKind::Window, label, L"", nullptr, window.window});
+    }
+
+    HWND combo = GetDlgItem(g_app.window, IDC_CAMERA);
+    ComboBox_ResetContent(combo);
+    for (const Source& source : sources) ComboBox_AddString(combo, source.label.c_str());
+    if (selected < 0 && !sources.empty()) selected = 0;
     ComboBox_SetCurSel(combo, selected);
+    g_app.sources = std::move(sources);
     UpdateButtons();
     ShowStatus(false);
 }
 
 void StopSending() {
     g_app.feeder.Stop();
+    SetWindowDisplayAffinity(g_app.window, WDA_NONE);
     g_app.sending = false;
     g_app.lastStatus = tumon::FeederStatus{};
     g_app.shownState = tumon::FeederState::Stopped;
@@ -325,16 +376,21 @@ void StopSending() {
 }
 
 void StartSending() {
-    const std::wstring camera = SelectedCamera();
-    if (camera.empty() || !g_app.installed) {
+    const Source* source = SelectedSource();
+    if (!source || !g_app.installed) {
         ShowStatus(true);
         return;
     }
-    g_app.settings.camera = camera;
-    tumon::SaveSettings(g_app.settings);
+    RememberSource(*source);
 
     tumon::FeederOptions options;
-    options.camera = camera;
+    options.kind = source->kind;
+    options.camera = source->label;
+    options.monitor = source->monitor;
+    options.window = source->window;
+    g_app.sendingKind = source->kind;
+    // While a whole screen is shared, leave Tumon's own window out of the picture (it would show itself endlessly).
+    SetWindowDisplayAffinity(g_app.window, source->kind == tumon::SourceKind::Screen ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
     g_app.sending = true;
     g_app.lastStatus = tumon::FeederStatus{};
     g_app.lastStatus.state = tumon::FeederState::Waiting;
@@ -400,9 +456,13 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             CheckDlgButton(window, IDC_AUTOSTART, g_app.settings.startSendingOnOpen ? BST_CHECKED : BST_UNCHECKED);
             CheckDlgButton(window, IDC_RUNATLOGIN, tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
             CheckDlgButton(window, IDC_SHOWPREVIEW, g_app.settings.showPreview ? BST_CHECKED : BST_UNCHECKED);
-            RefreshCameras();
+            RefreshSources();
             ApplyTexts();
-            if (g_app.settings.startSendingOnOpen && g_app.installed) StartSending();
+            // Only a camera starts by itself. A screen or window is shared only when the user presses Start.
+            if (g_app.settings.startSendingOnOpen && g_app.installed && SelectedSource() &&
+                SelectedSource()->kind == tumon::SourceKind::Camera) {
+                StartSending();
+            }
             return TRUE;  // let the dialog set the focus on the first control
         }
 
@@ -414,13 +474,23 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     else StartSending();
                     return TRUE;
                 case IDC_REFRESH:
-                    RefreshCameras();
+                    RefreshSources();
                     return TRUE;
                 case IDC_CAMERA:
-                    if (HIWORD(wParam) == CBN_SELCHANGE) {
-                        g_app.settings.camera = SelectedCamera();
-                        tumon::SaveSettings(g_app.settings);
-                        if (g_app.sending) StartSending();  // switch to the newly chosen camera
+                    if (HIWORD(wParam) == CBN_SELCHANGE && SelectedSource()) {
+                        const Source source = *SelectedSource();
+                        RememberSource(source);
+                        if (g_app.sending) {
+                            // Camera to camera switches at once. Anything involving a screen or window stops first:
+                            // arrowing through the list must never share things one after another.
+                            if (source.kind == tumon::SourceKind::Camera && g_app.sendingKind == tumon::SourceKind::Camera) {
+                                StartSending();
+                            } else {
+                                StopSending();
+                                SetDlgItemTextW(window, IDC_STATUS, g_app.text->statusSourceChanged);
+                                Announce(window, g_app.text->statusSourceChanged);
+                            }
+                        }
                     }
                     return TRUE;
                 case IDC_AUTOSTART:
@@ -445,6 +515,7 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                         tumon::SaveSettings(g_app.settings);
                         g_app.text = ChooseLanguage(g_app.settings.language);
                         ApplyTexts();
+                        if (!g_app.sending) RefreshSources();  // screen and window labels are translated
                     }
                     return TRUE;
                 case IDM_TRAY_OPEN:
@@ -468,7 +539,7 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             std::unique_ptr<tumon::FeederStatus> status(reinterpret_cast<tumon::FeederStatus*>(lParam));
             if (!g_app.sending) return TRUE;  // a late message from a feeder that was already stopped
             // Announce when the state changes, and when the first app starts or the last one stops using the camera.
-            const bool changed = status->state != g_app.shownState ||
+            const bool changed = status->state != g_app.shownState || status->minimized != g_app.lastStatus.minimized ||
                                  (status->consumers > 0) != (g_app.lastStatus.consumers > 0);
             g_app.lastStatus = *status;
             g_app.shownState = status->state;
@@ -480,6 +551,13 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 SetDlgItemTextW(window, IDC_STATUS, text.c_str());
                 Announce(window, text);
                 UpdatePreview();
+                return TRUE;
+            }
+            // A closed window ends the sharing: the user chooses again and presses Start.
+            if (status->state == tumon::FeederState::CameraMissing && g_app.sendingKind == tumon::SourceKind::Window) {
+                StopSending();
+                SetDlgItemTextW(window, IDC_STATUS, g_app.text->statusWindowGone);
+                Announce(window, g_app.text->statusWindowGone);
                 return TRUE;
             }
             ShowStatus(changed);  // announce changes of state, not the picture count every two seconds
