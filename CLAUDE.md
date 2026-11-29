@@ -38,8 +38,8 @@ Key facts that are easy to miss:
   the user moved to Qt after trying a prototype, replacing the Win32 app of 0.1.0 to 0.3.0; get Qt with
   `packaging/qt/get-qt.ps1`), the feeder engine is `cpp/src/feeder` (shared with the
   console tool), the installer is Inno Setup (`packaging/windows/installer.iss`; compiled; install, upgrade and uninstall
-  verified on the author's PC, unsigned). **v0.1.0 to v0.3.0 are GitHub pre-releases; v0.4.0 and v0.5.0 are normal releases** (2026-11-28
-  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.5.0
+  verified on the author's PC, unsigned). **v0.1.0 to v0.3.0 are GitHub pre-releases; v0.4.0, v0.5.0 and v0.5.1 are normal releases** (2026-11-28
+  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.5.1
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
   (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (nine, with `pip` and `mnemonics`). Built: camera source DLL, tools, app,
