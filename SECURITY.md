@@ -22,6 +22,9 @@ reasonable time before disclosing.
   and never trusts sizes from the writer, but another program running as a logged-on user could still show its own
   pictures through Tumon Camera (spoofing). Restricting writers to one signed feeder process is on the to-do list.
 - **Installer and registration** change the system and must be signed and cleanly reversible.
+- **Network cameras (next version)** make the app read data from the network with FFmpeg. It runs in the app, not in
+  the camera service; it connects only to the address you type; keep it updated. The video and the password cross
+  your network unencrypted (plain RTSP).
 - **Phone streaming (planned)** opens a local-network listener. It must authenticate the phone, avoid
   accepting video from strangers on the same network and never expose a port to the internet.
 

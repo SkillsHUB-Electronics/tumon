@@ -28,6 +28,21 @@ $cmake = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7
 Outputs are in `%USERPROFILE%\build\tumon\Release`: `tumon_source.dll`, `tumon_vcam_host.exe`, `tumon_selftest.exe`,
 `tumon_mfinfo.exe`, `test_frame_generator.exe`. What each is: [cpp/README.md](../cpp/README.md).
 
+## FFmpeg, for network cameras (optional)
+
+Without it the build works but offers no network camera. Releases need it. It downloads the FFmpeg source and build
+tools and takes several minutes the first time; keep it outside OneDrive and use paths without spaces.
+
+```powershell
+$repo = (Get-Location).Path
+$ff = "$env:USERPROFILE\deps\tumon-ffmpeg"
+& "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\vcpkg\vcpkg.exe" install --triplet x64-windows-tumon --x-manifest-root="$repo\packaging\ffmpeg" --overlay-triplets="$repo\packaging\ffmpeg\triplets" --x-install-root="$ff\installed" --x-buildtrees-root="$ff\bt" --x-packages-root="$ff\pkg" --downloads-root="$ff\downloads"
+```
+
+Then add `-DTUMON_FFMPEG_DIR="$ff\installed\x64-windows-tumon"` to the CMake configure line. To try it without a camera,
+run `python tools/rtsp_test_server.py` and then
+`tumon_rtsp_test.exe rtsp://127.0.0.1:8554/test tumon "test pass@1"`.
+
 ## Tests
 
 ```powershell

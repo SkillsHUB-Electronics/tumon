@@ -7,6 +7,31 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Network (RTSP) cameras**, such as an IP or CCTV camera, with FFmpeg 9.1 built as LGPL DLLs
+  ([ADR 0004](docs/decisions/0004-rtsp-with-ffmpeg.md)). A *Network camera settings* dialog takes the address, user name
+  and password (stored encrypted); `tumon_feeder --rtsp` does the same from a console. Tested only against the local
+  test camera `tools/rtsp_test_server.py` (right password, wrong password, nothing listening). **Not yet tested with a
+  real camera or in TeamTalk.** First picture after about 3 seconds in that test.
+- CI now builds FFmpeg from the pinned recipe (cached). Not yet run on GitHub.
+- **Share a screen or a window.** The source list now offers cameras, screens and open windows (a browser, a
+  presentation), captured with Windows.Graphics.Capture and sent as Tumon Camera at 1280x720
+  ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)). A screen or window is shared only after pressing
+  *Start*; switching to or from one stops sending; closing the shared window stops sending; window titles are not saved.
+  `tumon_feeder` has `--screen N` and `--window TITLE`. Checked with the new `bgra_fit` unit test and with
+  `tumon_capture_test`, which captures a window it creates itself (correct colours, about 30 pictures per second,
+  a closed window reported). In the app, run from a build folder, the chosen window or screen shows in the preview (user-reported). **Not yet
+  reported: how it looks and reads in TeamTalk.**
+- **Preview in the app window.** After *Start*, `Tumon.exe` shows what the camera sees, next to the controls, even
+  before any program uses Tumon Camera. A *Show preview* check box (on by default) turns it off. The camera is held open
+  for the preview only while the window is visible; hiding or minimizing it releases the camera unless another program
+  is using Tumon Camera. The status text says when the camera is on only for the preview. English and Bahasa Indonesia.
+  Built and tests pass. The live picture shows in the preview with the build run from the build folder on the build
+  PC (user-reported). Not yet reported: the camera light going off when the window is minimized, and the preview
+  while TeamTalk uses the camera.
+- Known gap: a screen-reader user is told that the preview is on, but not what is in the picture (for example whether
+  anyone is in frame), which [docs/accessibility.md](docs/accessibility.md) asks for.
+
 ### Verified
 - `v0.2.0` published as a GitHub pre-release (2026-11-28, on the maintainer's instruction), tag on the merge commit,
   asset digest equal to the local installer.

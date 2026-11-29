@@ -45,12 +45,16 @@
   `Global\TumonCameraFrames-v1` created by the source (a service may create `Global` objects; a normal program may
   not), opened by the feeder. Header + 3 YUY2 slots (max 1920x1080). No locks: each slot has a sequence number, 0
   while being written, so a reader that copied a torn picture notices and skips it. A count of running streams lets
-  the feeder open the real camera only while Tumon Camera is in use (the camera light stays off otherwise). If the
+  the feeder open the real camera only while Tumon Camera is in use (the camera light stays off otherwise; the app's
+  preview is the one exception, while its window is visible). If the
   feeder is silent for one second the source falls back to the logo picture. Access list: system, administrators,
   Local Service, interactively logged-on users. The older sketch follows.
 - **Shared memory channel (original plan).** A named memory-mapped ring buffer with a header (version, width, height, format,
   frame counter) plus an event for new-frame signalling. The DLL treats it as untrusted: validate every field,
   bound every copy. Access limited to the signed-in user.
+- **Sources** ([ADR 0003](decisions/0003-screen-and-window-sources.md)): a camera, a screen or a window. The feeder
+  turns each into YUY2 for the channel, so the camera DLL does not care which it is. Network (RTSP) cameras use FFmpeg
+  DLLs in the app only ([ADR 0004](decisions/0004-rtsp-with-ffmpeg.md)).
 - **No producer.** The camera stays listed and outputs a clear fallback picture, so apps never fail to open it.
 - **Accessibility.** The app UI is built for keyboard and screen readers ([accessibility.md](accessibility.md)).
 - **Privacy.** No network code in the DLL. Phone streaming terminates in the app, on the local network only

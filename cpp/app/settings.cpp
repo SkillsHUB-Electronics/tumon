@@ -2,6 +2,10 @@
 
 #include <windows.h>
 
+#include <dpapi.h>
+
+#include <vector>
+
 namespace tumon {
 
 namespace {
@@ -33,6 +37,33 @@ void WriteBool(HKEY key, const wchar_t* name, bool value) {
     RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&d), sizeof(d));
 }
 
+// The password is encrypted with Windows' data protection: only this Windows user on this PC can read it back.
+std::wstring ReadSecret(HKEY key, const wchar_t* name) {
+    DWORD size = 0;
+    if (RegGetValueW(key, nullptr, name, RRF_RT_REG_BINARY, nullptr, nullptr, &size) != ERROR_SUCCESS || size == 0) return L"";
+    std::vector<BYTE> stored(size);
+    if (RegGetValueW(key, nullptr, name, RRF_RT_REG_BINARY, nullptr, stored.data(), &size) != ERROR_SUCCESS) return L"";
+    DATA_BLOB in{size, stored.data()};
+    DATA_BLOB out{};
+    if (!CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return L"";
+    std::wstring secret(reinterpret_cast<const wchar_t*>(out.pbData), out.cbData / sizeof(wchar_t));
+    SecureZeroMemory(out.pbData, out.cbData);
+    LocalFree(out.pbData);
+    return secret;
+}
+
+void WriteSecret(HKEY key, const wchar_t* name, const std::wstring& secret) {
+    if (secret.empty()) {
+        RegDeleteValueW(key, name);
+        return;
+    }
+    DATA_BLOB in{static_cast<DWORD>(secret.size() * sizeof(wchar_t)), reinterpret_cast<BYTE*>(const_cast<wchar_t*>(secret.data()))};
+    DATA_BLOB out{};
+    if (!CryptProtectData(&in, L"Tumon network camera", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return;
+    RegSetValueExW(key, name, 0, REG_BINARY, out.pbData, out.cbData);
+    LocalFree(out.pbData);
+}
+
 }  // namespace
 
 Settings LoadSettings() {
@@ -40,9 +71,15 @@ Settings LoadSettings() {
     HKEY key = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kKey, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) return s;
     s.camera = ReadString(key, L"Camera", s.camera);
+    s.screen = ReadString(key, L"Screen", s.screen);
+    s.useNetwork = ReadBool(key, L"UseNetwork", s.useNetwork);
+    s.networkAddress = ReadString(key, L"NetworkAddress", s.networkAddress);
+    s.networkUser = ReadString(key, L"NetworkUser", s.networkUser);
+    s.networkPassword = ReadSecret(key, L"NetworkPassword");
     s.startSendingOnOpen = ReadBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     s.language = ReadString(key, L"Language", s.language);
     s.trayHintShown = ReadBool(key, L"TrayHintShown", s.trayHintShown);
+    s.showPreview = ReadBool(key, L"ShowPreview", s.showPreview);
     RegCloseKey(key);
     return s;
 }
@@ -51,9 +88,15 @@ void SaveSettings(const Settings& s) {
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_CURRENT_USER, kKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return;
     WriteString(key, L"Camera", s.camera);
+    WriteString(key, L"Screen", s.screen);
+    WriteBool(key, L"UseNetwork", s.useNetwork);
+    WriteString(key, L"NetworkAddress", s.networkAddress);
+    WriteString(key, L"NetworkUser", s.networkUser);
+    WriteSecret(key, L"NetworkPassword", s.networkPassword);
     WriteBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     WriteString(key, L"Language", s.language);
     WriteBool(key, L"TrayHintShown", s.trayHintShown);
+    WriteBool(key, L"ShowPreview", s.showPreview);
     RegCloseKey(key);
 }
 

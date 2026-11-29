@@ -11,6 +11,8 @@
 #include <cwctype>
 
 #include "../channel/frame_channel.h"
+#include "rtsp_source.h"
+#include "screen_capture.h"
 
 #pragma comment(lib, "mfplat")
 #pragma comment(lib, "mf")
@@ -63,6 +65,41 @@ std::vector<Device> EnumerateDevices() {
     CoTaskMemFree(list);
     return devices;
 }
+
+// Steady 30 per second with about 1 ms accuracy, without changing the system timer (Sleep alone is ~15 ms coarse).
+class Pacer {
+public:
+    Pacer() : timer_(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS)) {
+        QueryPerformanceFrequency(&frequency_);
+    }
+    ~Pacer() {
+        if (timer_) CloseHandle(timer_);
+    }
+    Pacer(const Pacer&) = delete;
+    Pacer& operator=(const Pacer&) = delete;
+
+    void Wait() {
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        const LONGLONG step = frequency_.QuadPart / 30;
+        next_ += step;
+        if (next_ < now.QuadPart - step || next_ > now.QuadPart + step) next_ = now.QuadPart + step;  // start over
+        const LONGLONG ticks = next_ - now.QuadPart;
+        if (ticks <= 0) return;
+        LARGE_INTEGER due;
+        due.QuadPart = -(ticks * 10'000'000 / frequency_.QuadPart);  // relative, in 100 ns units
+        if (timer_ && SetWaitableTimer(timer_, &due, 0, nullptr, nullptr, FALSE)) {
+            WaitForSingleObject(timer_, 100);
+        } else {
+            Sleep(static_cast<DWORD>(ticks * 1000 / frequency_.QuadPart));
+        }
+    }
+
+private:
+    HANDLE timer_;
+    LARGE_INTEGER frequency_{};
+    LONGLONG next_ = 0;
+};
 
 // An open real camera whose pictures arrive as YUY2.
 struct Camera {
@@ -182,8 +219,9 @@ HRESULT OpenCamera(const FeederOptions& options, Camera* camera, bool* missing) 
     return S_OK;
 }
 
-// Reads one picture and publishes it.
-HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent) {
+// Reads one picture, publishes it (if some program has the channel open) and shows it to `preview` (if given).
+HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent,
+             const std::function<void(const uint8_t*, int, int, int)>* preview) {
     DWORD flags = 0;
     LONGLONG timestamp = 0;
     ComPtr<IMFSample> sample;
@@ -208,14 +246,20 @@ HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent) {
         BYTE* scanline0 = nullptr;
         LONG pitch = 0;
         if (SUCCEEDED(buffer2d->Lock2D(&scanline0, &pitch))) {
-            if (pitch > 0 && channel->Write(scanline0, w, h, pitch)) ++*sent;
+            if (pitch > 0) {
+                if (channel->IsOpen() && channel->Write(scanline0, w, h, pitch)) ++*sent;
+                if (preview) (*preview)(scanline0, w, h, pitch);
+            }
             buffer2d->Unlock2D();
         }
     } else {
         BYTE* data = nullptr;
         DWORD length = 0;
         if (SUCCEEDED(buffer->Lock(&data, nullptr, &length))) {
-            if (length >= static_cast<DWORD>(w) * h * 2 && channel->Write(data, w, h, w * 2)) ++*sent;
+            if (length >= static_cast<DWORD>(w) * h * 2) {
+                if (channel->IsOpen() && channel->Write(data, w, h, w * 2)) ++*sent;
+                if (preview) (*preview)(data, w, h, w * 2);
+            }
             buffer->Unlock();
         }
     }
@@ -286,8 +330,34 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
 
     FrameChannelClient channel;
     Camera camera;
+    ScreenCapture capture;  // used instead of the camera for a screen or window
+    RtspSource network;     // used for a network camera
+    const bool isNetwork = options.kind == SourceKind::Network;
+    bool announced = false;  // the network camera delivered its first picture
+    Pacer pacer;
+    // Remember who owns the chosen window. Windows reuses window handles, so once it is closed nothing else may be
+    // captured in its place.
+    DWORD windowProcess = 0;
+    const DWORD windowThread = options.kind == SourceKind::Window ? GetWindowThreadProcessId(options.window, &windowProcess) : 0;
+    bool windowClosed = false;
+    auto windowGone = [&]() {
+        if (options.kind != SourceKind::Window) return false;
+        DWORD process = 0;
+        if (!windowThread || GetWindowThreadProcessId(options.window, &process) != windowThread || process != windowProcess) {
+            windowClosed = true;
+        }
+        return windowClosed;
+    };
+    const bool isCamera = options.kind == SourceKind::Camera;
+    auto sourceOpen = [&]() { return isCamera ? camera.IsOpen() : isNetwork ? network.IsOpen() : capture.IsOpen(); };
+    auto closeSource = [&]() {
+        camera.Close();
+        capture.Close();
+        network.Close();
+    };
     uint64_t sentAtLastReport = 0;
     ULONGLONG lastReport = GetTickCount64();
+    ULONGLONG lastChannelTry = 0;
     FeederState last = FeederState::Stopped;
     auto enter = [&](FeederState state) {
         if (state != last) {
@@ -303,52 +373,106 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     };
 
     while (!stop_) {
-        if (!channel.IsOpen() && !channel.Open()) {
-            enter(FeederState::Waiting);  // nobody has the camera open yet, so there is no frame channel
+        if (windowGone()) {  // for good: the app stops sending when it hears this
+            closeSource();
+            status.error = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+            enter(FeederState::CameraMissing);
+            pause(500);
+            continue;
+        }
+        const bool preview = preview_ && options.onPicture;
+        // The channel exists only once some program has opened Tumon Camera; look for it a few times a second.
+        if (!channel.IsOpen() && GetTickCount64() - lastChannelTry >= 250) {
+            lastChannelTry = GetTickCount64();
+            channel.Open();
+        }
+        if (!channel.IsOpen() && !preview) {
+            if (sourceOpen()) closeSource();
+            status.picturesPerSecond = 0;
+            status.consumers = 0;
+            enter(FeederState::Waiting);
             pause(250);
             continue;
         }
 
         status.consumers = channel.Consumers();
-        if (!options.always && status.consumers <= 0) {
-            if (camera.IsOpen()) camera.Close();
+        if (!options.always && !preview && status.consumers <= 0) {
+            if (sourceOpen()) closeSource();
             status.picturesPerSecond = 0;
             enter(FeederState::Waiting);
             pause(200);
             continue;
         }
 
-        if (!camera.IsOpen()) {
+        if (!sourceOpen()) {
             bool missing = false;
-            const HRESULT hr = OpenCamera(options, &camera, &missing);
+            HRESULT hr = S_OK;
+            if (isCamera) {
+                hr = OpenCamera(options, &camera, &missing);
+            } else if (isNetwork) {
+                hr = network.Open(options.url);
+                announced = false;
+            } else {
+                const HWND target = options.kind == SourceKind::Window ? options.window : nullptr;
+                missing = windowGone();
+                hr = missing ? MF_E_NOT_FOUND : capture.Open(options.monitor, target);
+            }
             if (FAILED(hr)) {
                 status.error = hr;
                 enter(missing ? FeederState::CameraMissing : FeederState::CameraProblem);
                 pause(1000);
                 continue;
             }
-            status.camera = camera.name;
-            status.width = camera.width;
-            status.height = camera.height;
+            status.camera = isCamera ? camera.name : options.camera;
+            status.width = isCamera ? camera.width : ScreenCapture::kWidth;
+            status.height = isCamera ? camera.height : ScreenCapture::kHeight;
             status.error = S_OK;
+            status.minimized = false;
             sentAtLastReport = status.sent;
             lastReport = GetTickCount64();
-            enter(FeederState::Streaming);
+            if (!isNetwork) enter(FeederState::Streaming);  // a network camera: once its first picture is here
         }
 
-        const HRESULT hr = Pump(&camera, &channel, &status.sent);
+        HRESULT hr = S_OK;
+        if (isCamera) {
+            hr = Pump(&camera, &channel, &status.sent, preview ? &options.onPicture : nullptr);
+        } else {
+            // A screen gives a picture only when something changes, and a network camera has its own rhythm, so send
+            // the latest one at a steady 30 per second; otherwise Tumon Camera would think the feeder had stopped.
+            bool changed = false;
+            hr = isNetwork ? network.Update(&changed) : capture.Update(&changed);
+            const std::vector<uint8_t>& picture = isNetwork ? network.Picture() : capture.Picture();
+            if (isNetwork && SUCCEEDED(hr) && !picture.empty() && !announced) {
+                announced = true;
+                enter(FeederState::Streaming);
+            }
+            if (SUCCEEDED(hr) && !picture.empty()) {
+                if (channel.IsOpen() && channel.Write(picture.data(), ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2)) {
+                    ++status.sent;
+                }
+                if (preview) options.onPicture(picture.data(), ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2);
+            }
+            pacer.Wait();
+            if (SUCCEEDED(hr) && capture.Minimized() != status.minimized) {
+                status.minimized = !status.minimized;
+                report(FeederState::Streaming);
+            }
+        }
         if (FAILED(hr)) {
-            camera.Close();
+            closeSource();
             status.error = hr;
-            enter(FeederState::CameraProblem);
+            enter(windowGone() ? FeederState::CameraMissing : FeederState::CameraProblem);
             pause(500);
             continue;
         }
-        status.width = camera.width;
-        status.height = camera.height;
+        if (isCamera) {
+            status.width = camera.width;
+            status.height = camera.height;
+        }
 
         const ULONGLONG now = GetTickCount64();
-        if (now - lastReport >= 2000) {
+        // Never report "streaming" for a network camera that has not delivered a picture yet.
+        if (now - lastReport >= 2000 && (!isNetwork || announced)) {
             status.picturesPerSecond =
                 static_cast<double>(status.sent - sentAtLastReport) * 1000.0 / static_cast<double>(now - lastReport);
             sentAtLastReport = status.sent;
@@ -357,7 +481,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
         }
     }
 
-    camera.Close();
+    closeSource();
     report(FeederState::Stopped);
     CloseHandle(singleInstance);
     MFShutdown();

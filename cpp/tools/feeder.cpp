@@ -4,6 +4,10 @@
 //   tumon_feeder.exe --list                         list the cameras that can be used
 //   tumon_feeder.exe --device NAME                  feed from the camera whose name contains NAME
 //   tumon_feeder.exe --index N                      feed from camera number N of the --list output
+//   tumon_feeder.exe --screen N                     share screen number N (0 is the main screen)
+//   tumon_feeder.exe --window TITLE                 share the first window whose title contains TITLE
+//   tumon_feeder.exe --rtsp rtsp://HOST/PATH        network camera; user and password from the environment
+//                                                   variables TUMON_RTSP_USER and TUMON_RTSP_PASSWORD
 //   options: --width W --height H --fps F           preferred picture (default 1280x720 at 30)
 //            --seconds N                            stop after N seconds
 //            --always                               keep the camera on even when nobody uses Tumon Camera
@@ -20,6 +24,8 @@
 #include <vector>
 
 #include "../src/feeder/camera_feeder.h"
+#include "../src/feeder/rtsp_url.h"
+#include "../src/feeder/screen_capture.h"
 
 namespace {
 
@@ -59,6 +65,9 @@ int wmain(int argc, wchar_t** argv) {
     tumon::FeederOptions options;
     bool list = false;
     int index = -1;
+    int screen = -1;
+    std::wstring windowTitle;
+    std::wstring address;
     int seconds = 0;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
@@ -66,6 +75,9 @@ int wmain(int argc, wchar_t** argv) {
         if (a == L"--list") list = true;
         else if (a == L"--device") options.camera = next();
         else if (a == L"--index") index = _wtoi(next());
+        else if (a == L"--screen") screen = _wtoi(next());
+        else if (a == L"--window") windowTitle = next();
+        else if (a == L"--rtsp") address = next();
         else if (a == L"--width") options.width = static_cast<UINT32>(_wtoi(next()));
         else if (a == L"--height") options.height = static_cast<UINT32>(_wtoi(next()));
         else if (a == L"--fps") options.fps = static_cast<UINT32>(_wtoi(next()));
@@ -75,11 +87,14 @@ int wmain(int argc, wchar_t** argv) {
             list = false;
             options.camera.clear();
             index = -1;
+            screen = -1;
+            windowTitle.clear();
+            address.clear();
             break;
         }
     }
-    if (!list && options.camera.empty() && index < 0) {
-        wprintf(L"Usage: tumon_feeder.exe --list | --device NAME | --index N  [--width W --height H --fps F --seconds N --always]\n");
+    if (!list && options.camera.empty() && index < 0 && screen < 0 && windowTitle.empty() && address.empty()) {
+        wprintf(L"Usage: tumon_feeder.exe --list | --device NAME | --index N | --screen N | --window TITLE | --rtsp ADDRESS  [--width W --height H --fps F --seconds N --always]\n");
         return 64;
     }
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) || FAILED(MFStartup(MF_VERSION))) {
@@ -105,6 +120,47 @@ int wmain(int argc, wchar_t** argv) {
     }
     MFShutdown();
     CoUninitialize();
+
+    if (!address.empty()) {
+        auto utf8 = [](const wchar_t* w) {
+            if (!w || !*w) return std::string();
+            std::string out(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr)), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, w, -1, out.data(), static_cast<int>(out.size()), nullptr, nullptr);
+            out.pop_back();
+            return out;
+        };
+        wchar_t user[256] = L"", password[256] = L"";
+        GetEnvironmentVariableW(L"TUMON_RTSP_USER", user, 256);
+        GetEnvironmentVariableW(L"TUMON_RTSP_PASSWORD", password, 256);
+        if (!tumon::ComposeRtspUrl(utf8(address.c_str()), utf8(user), utf8(password), &options.url)) {
+            wprintf(L"The address must look like rtsp://host:554/path, without a user name inside.\n");
+            return 2;
+        }
+        options.kind = tumon::SourceKind::Network;
+        options.camera = L"network camera";
+    } else if (screen >= 0) {
+        const std::vector<tumon::ScreenInfo> screens = tumon::ListScreens();
+        if (static_cast<size_t>(screen) >= screens.size()) {
+            wprintf(L"There is no screen number %d.\n", screen);
+            return 2;
+        }
+        options.kind = tumon::SourceKind::Screen;
+        options.monitor = screens[screen].monitor;
+        options.camera = L"screen " + std::to_wstring(screen);
+    } else if (!windowTitle.empty()) {
+        for (const tumon::WindowInfo& w : tumon::ListWindows()) {
+            if (w.title.find(windowTitle) != std::wstring::npos) {
+                options.kind = tumon::SourceKind::Window;
+                options.window = w.window;
+                options.camera = w.title;
+                break;
+            }
+        }
+        if (!options.window) {
+            wprintf(L"No window title contains that text.\n");
+            return 2;
+        }
+    }
 
     SetConsoleCtrlHandler(OnCtrl, TRUE);
     std::atomic<bool> refused{false};

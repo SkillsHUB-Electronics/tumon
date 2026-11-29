@@ -43,6 +43,12 @@ Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 Source: "{#BuildDir}\Tumon.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\tumon_source.dll"; DestDir: "{app}"; Flags: ignoreversion regserver 64bit
 Source: "{#BuildDir}\tumon_vcam_ctl.exe"; DestDir: "{app}"; Flags: ignoreversion
+; FFmpeg (LGPL) for network cameras, used by Tumon.exe only. Listed by name so a build without it fails here.
+Source: "{#BuildDir}\avutil-61.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\avcodec-63.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\avformat-63.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\swscale-10.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\FFmpeg-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\PRIVACY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion

@@ -12,8 +12,28 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      # FFmpeg (LGPL) for network cameras, from the pinned recipe. Cached because building it takes several minutes.
+      - name: Cache FFmpeg
+        id: ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: C:\ffmpeg-tumon\installed
+          key: ffmpeg-${{ hashFiles('packaging/ffmpeg/**') }}
+      - name: Build FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        # The runner image's copy of vcpkg can be older than the pinned baseline, and it looks versions up in the
+        # files it has checked out, so move that copy to the baseline first.
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $baseline = (Get-Content packaging/ffmpeg/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          git -C $env:VCPKG_INSTALLATION_ROOT fetch origin $baseline
+          git -C $env:VCPKG_INSTALLATION_ROOT checkout --force $baseline
+          & "$env:VCPKG_INSTALLATION_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          &"$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --x-manifest-root=packaging/ffmpeg `
+            --overlay-triplets=packaging/ffmpeg/triplets --triplet x64-windows-tumon `
+            --x-install-root=C:\ffmpeg-tumon\installed
       - name: Configure
-        run: cmake -S cpp -B build -A x64
+        run: cmake -S cpp -B build -A x64 -DTUMON_FFMPEG_DIR=C:/ffmpeg-tumon/installed/x64-windows-tumon
       - name: Build (camera DLL, app, tools, tests)
         run: cmake --build build --config Release
       # Unit tests plus source_selftest, which loads the camera DLL and reads frames through Media Foundation
