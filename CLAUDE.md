@@ -42,7 +42,7 @@ Key facts that are easy to miss:
   to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.5.0
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
-  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (eight with `pip`). Built: camera source DLL, tools, app,
+  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (nine, with `pip` and `mnemonics`). Built: camera source DLL, tools, app,
   installer. The app has a preview: it holds the camera
   open only while Start is on, the window is visible, its *Video* tab is open (from 0.4.0) and *Show preview* is ticked.
   The window (maintainer's sketch): header, tab row (Video, Guide, Settings, About), source card,

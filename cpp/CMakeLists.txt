@@ -58,7 +58,7 @@ add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/feeder/scr
 target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32 user32 d3d11 dwmapi windowsapp)
 # C++/WinRT headers include <experimental/coroutine> in C++17, which newer compilers reject unless this is defined.
 # No coroutines are used here; revisit when moving to C++20.
-set_source_files_properties(src/feeder/screen_capture.cpp PROPERTIES
+set_source_files_properties(src/feeder/screen_capture.cpp app/text_scale.cpp PROPERTIES
                             COMPILE_DEFINITIONS _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 if(TUMON_RTSP)
     target_compile_definitions(tumon_feeder_core PUBLIC TUMON_WITH_RTSP)
@@ -94,6 +94,7 @@ set_target_properties(tumon_feeder_core tumon_feeder tumon_capture_test tumon_rt
 find_package(Qt6 6.8 QUIET COMPONENTS Widgets)
 if(Qt6_FOUND)
     add_executable(tumon WIN32 app/main.cpp app/main_window.cpp app/theme.cpp app/widgets.cpp app/settings.cpp
+                   app/text_scale.cpp
                    app/tumon.rc src/source/yuy2_scaler.cpp)
     target_link_libraries(tumon PRIVATE tumon_feeder_core Qt6::Widgets shell32 user32 crypt32 dwmapi)
     # The manifest is embedded by tumon.rc, so the linker must not add its own.
@@ -149,6 +150,9 @@ add_test(NAME bgra_fit COMMAND test_bgra_fit)
 
 add_executable(test_pip tests/test_pip.cpp src/feeder/pip.cpp)
 add_test(NAME pip COMMAND test_pip)
+
+add_executable(test_mnemonics tests/test_mnemonics.cpp)
+add_test(NAME mnemonics COMMAND test_mnemonics)
 
 add_executable(test_idle_screen tests/test_idle_screen.cpp src/source/idle_screen.cpp)
 add_test(NAME idle_screen COMMAND test_idle_screen)

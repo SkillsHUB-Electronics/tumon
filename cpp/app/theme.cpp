@@ -10,6 +10,8 @@
 #include <QStyleHints>
 #include <QStyleOption>
 
+#include "text_scale.h"
+
 namespace tumon::ui {
 
 namespace {
@@ -59,10 +61,10 @@ const char* kSheet = R"(
     QWidget#page, QDialog { background: %page; }
     QFrame#card { background: %card; border: 1px solid %border; border-radius: 10px; }
     QLabel { background: transparent; }
-    QLabel#title { font-size: 18pt; font-weight: 700; }
-    QLabel#heading { font-weight: 600; font-size: 11pt; }
+    QLabel#title { font-weight: 700; }
+    QLabel#heading { font-weight: 600; }
     QLabel#muted { color: %muted; }
-    QLabel#number { background: %accent; color: white; border-radius: 13px; font-weight: 600; }
+    QLabel#number { background: %accent; color: white; border-radius: %numberradius; font-weight: 600; }
     QTabBar::tab { background: transparent; border: 2px solid transparent; border-radius: 8px; padding: 6px 20px;
                    margin-right: 6px; font-weight: 600; color: %text; }
     QTabBar::tab:hover { background: %hover; }
@@ -70,24 +72,34 @@ const char* kSheet = R"(
     QTabBar::tab:focus { border: 2px dotted %text; }
     QPushButton { background: %field; border: 1px solid %border; border-radius: 8px; padding: 7px 14px; color: %text; }
     QPushButton:hover { background: %hover; }
-    QPushButton:focus { border: 2px solid %accent; }
+    QPushButton:focus { border: 2px solid %focus; }
     QPushButton:disabled { background: %disabled; color: %muted; }
-    QPushButton#primary { background: %accent; color: white; border: 2px solid %accent; font-size: 13pt; font-weight: 600; }
+    QPushButton#primary { background: %accent; color: white; border: 2px solid %accent; font-weight: 600; }
     QPushButton#primary:hover { background: #0d5bc4; }
     QPushButton#primary:focus { border: 2px solid %text; }
     QPushButton#primary:disabled { background: %disabled; color: %muted; border-color: %disabled; }
     QComboBox, QLineEdit { background: %field; border: 1px solid %border; border-radius: 8px; padding: 6px 10px; color: %text; }
-    QComboBox:focus, QLineEdit:focus { border: 2px solid %accent; }
+    QComboBox:focus, QLineEdit:focus { border: 2px solid %focus; }
     QComboBox::drop-down { border: none; width: 28px; }
     QComboBox::down-arrow { image: url(:/art/chevron.png); width: 12px; height: 8px; }
     QPlainTextEdit { background: transparent; border: 1px solid transparent; color: %text; }
-    QPlainTextEdit:focus { border: 1px solid %accent; }
+    QPlainTextEdit:focus { border: 1px solid %focus; }
     QRadioButton#segment { background: %field; border: 1px solid %border; border-radius: 8px; padding: 7px 16px; spacing: 0; }
     QRadioButton#segment::indicator { width: 0px; height: 0px; border: none; image: none; }
     QRadioButton#segment:hover { background: %hover; }
     QRadioButton#segment:checked { background: %accent; color: white; font-weight: 600; }
     QRadioButton#segment:focus { border: 2px solid %text; }
 )";
+
+// Font sizes, following Windows' text size setting. They are written as style sheet rules because a font set on the
+// application alone does not reach widgets that a style sheet draws.
+QString FontSizes(const QApplication& app, double scale) {
+    static const double base = app.font().pointSizeF();  // before this program changes anything
+    auto points = [scale](double size) { return QString::number(size * scale, 'f', 1) + "pt"; };
+    return QString("QWidget { font-size: %1; } QLabel#title { font-size: %2; } QLabel#heading { font-size: %3; }"
+                   " QPushButton#primary { font-size: %4; }")
+        .arg(points(base), points(18), points(11), points(13));
+}
 
 }  // namespace
 
@@ -103,9 +115,13 @@ const Theme& ApplyTheme(QApplication& app, const QString& choice) {
     QStyleHints* hints = app.styleHints();
     if (HighContrast()) {
         hints->unsetColorScheme();
+        const double large = TextScale();
+        const QString sizes = FontSizes(app, large);  // reads the starting font before anything changes
         app.setStyleSheet(QString());
         app.setStyle(QStyleFactory::create("windowsvista"));
         app.setPalette(QPalette());
+        // In high contrast the system draws everything; only larger text needs rules, and they change sizes only.
+        if (large > 1.0) app.setStyleSheet(sizes);
         g_theme = &kLight;
         return *g_theme;
     }
@@ -143,6 +159,10 @@ const Theme& ApplyTheme(QApplication& app, const QString& choice) {
                                                      {"%field", c.field},   {"%disabled", c.disabled},
                                                      {"%accent", kAccent}};
     for (const auto& token : tokens) sheet.replace(QLatin1String(token.first), token.second.name());
+    sheet.replace("%focus", c.accentText.name());  // the accent is too faint as an outline on the dark cards
+    const double scale = TextScale();
+    sheet.prepend(FontSizes(app, scale));
+    sheet.replace("%numberradius", QString::number(qRound(13 * scale)) + "px");
     app.setStyleSheet(sheet);
     return c;
 }

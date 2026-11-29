@@ -16,6 +16,7 @@
 #include "strings.h"
 
 class QAction;
+class QButtonGroup;
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -76,6 +77,8 @@ private:
     void Retranslate();
     void ApplyThemeChoice();
     void SetIcons();
+    // Sizes that depend on the Windows text size; called at the start and when the setting changes.
+    void FitTextSize();
 
     void RefreshSources();
     const Source* SelectedSource() const;
@@ -119,6 +122,8 @@ private:
     int pictureHeight_ = 0;
     bool picturePending_ = false;
 
+    QWidget* content_ = nullptr;  // everything, inside a scroll area for large text on small screens
+    QLabel* stepNumber_[4] = {};
     Header* header_ = nullptr;
     QTabBar* tabs_ = nullptr;
     QStackedWidget* pages_ = nullptr;

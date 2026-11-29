@@ -7,6 +7,15 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Keyboard: each group of choices (corner, size, theme) is one Tab stop on the chosen one, and the arrow keys choose.
+  Before, Tab landed on the first choice and the arrows moved without choosing.
+- A dotted outline shows keyboard focus on readable text (status, Guide steps, notes); only a text cursor did.
+- Alt shortcuts that were used twice on one page are unique again, in both languages (new test `mnemonics`).
+- The app follows the Windows *Text size* setting up to 225 %, which Qt does not do by itself; the window grows or
+  scrolls to fit.
+- The focus outline is easier to see in the dark theme.
+
 ### Changed
 - README header in the style of Tapis: the logo with a transparent background is the heading, with a white wordmark on
   dark pages. `tools/make_logo.py` makes both pictures.
