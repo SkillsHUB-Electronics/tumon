@@ -38,8 +38,8 @@ Key facts that are easy to miss:
   the user moved to Qt after trying a prototype, replacing the Win32 app of 0.1.0 to 0.3.0; get Qt with
   `packaging/qt/get-qt.ps1`), the feeder engine is `cpp/src/feeder` (shared with the
   console tool), the installer is Inno Setup (`packaging/windows/installer.iss`; compiled; install, upgrade and uninstall
-  verified on the author's PC, unsigned). **v0.1.0 to v0.3.0 are GitHub pre-releases and v0.4.0 a normal release** (2026-11-28
-  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.4.0
+  verified on the author's PC, unsigned). **v0.1.0 to v0.3.0 are GitHub pre-releases; v0.4.0 and v0.5.0 are normal releases** (2026-11-28
+  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.5.0
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
   (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (eight with `pip`). Built: camera source DLL, tools, app,
@@ -55,7 +55,7 @@ Key facts that are easy to miss:
   `packaging/ffmpeg`, built to `%USERPROFILE%\deps\tumon-ffmpeg`, set `TUMON_FFMPEG_DIR`; releases must attach FFmpeg's
   source). Tested only with `tools/rtsp_test_server.py`, not yet with the maintainer's Tapo camera. Other programs and AI will later **control** Tumon (like `tapisctl`),
   not send pictures (maintainer's decision, 2026-11-29).
-- **Presentation mode (0.5.0, prepared, not yet published):** its own tab; over a screen, window or network source a second camera is
+- **Presentation mode (released in 0.5.0):** its own tab; over a screen, window or network source a second camera is
   drawn into a corner (`cpp/src/feeder/pip.*`, read on its own thread, on only while the main source is, never keeps an
   old picture). The maintainer confirmed it with a real camera and in TeamTalk; CPU use is not measured.
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
