@@ -43,8 +43,8 @@ add_executable(tumon_feeder tools/feeder.cpp)
 target_link_libraries(tumon_feeder PRIVATE tumon_feeder_core)
 
 # --- the app ----------------------------------------------------------------------------------------
-add_executable(tumon WIN32 app/main.cpp app/settings.cpp app/tumon.rc)
-target_link_libraries(tumon PRIVATE tumon_feeder_core comctl32 shell32 uiautomationcore oleaut32 user32)
+add_executable(tumon WIN32 app/main.cpp app/settings.cpp app/tumon.rc src/source/yuy2_scaler.cpp)
+target_link_libraries(tumon PRIVATE tumon_feeder_core comctl32 shell32 uiautomationcore oleaut32 user32 gdi32)
 # The manifest is embedded by tumon.rc, so the linker must not add its own.
 set_target_properties(tumon PROPERTIES OUTPUT_NAME "Tumon" LINK_FLAGS "/MANIFEST:NO")
 

@@ -13,10 +13,12 @@
 #include <mfapi.h>
 
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
 #include "../src/feeder/camera_feeder.h"
+#include "../src/source/yuy2_scaler.h"
 #include "resource.h"
 #include "settings.h"
 #include "strings.h"
@@ -30,6 +32,8 @@ namespace {
 
 constexpr UINT WM_APP_STATUS = WM_APP + 1;  // lParam: FeederStatus* (owned by the receiver)
 constexpr UINT WM_APP_TRAY = WM_APP + 2;
+constexpr UINT WM_APP_PREVIEW = WM_APP + 3;         // a new preview picture is ready
+constexpr UINT WM_APP_PREVIEW_UPDATE = WM_APP + 4;  // the window was shown, hidden or minimized
 constexpr UINT kTrayId = 1;
 constexpr wchar_t kInstanceMutex[] = L"Local\\TumonApp";
 
@@ -49,6 +53,32 @@ struct App {
 };
 
 App g_app;
+
+// The newest preview picture, shared between the feeder thread (writes) and the window (draws).
+struct Preview {
+    std::mutex lock;
+    std::vector<uint8_t> bgra;
+    int width = 0;  // size of the preview control in pixels
+    int height = 0;
+    bool has = false;      // bgra holds a picture
+    bool wanted = false;   // preview turned on and visible
+    bool pending = false;  // a WM_APP_PREVIEW is on its way
+    ULONGLONG lastTick = 0;
+};
+
+Preview g_preview;
+
+// Feeder thread: shrink the picture to the control's size, at most about 15 times a second.
+void OnPicture(HWND window, const uint8_t* yuy2, int width, int height, int stride) {
+    std::lock_guard<std::mutex> hold(g_preview.lock);
+    const ULONGLONG now = GetTickCount64();
+    if (!g_preview.wanted || g_preview.width <= 0 || g_preview.height <= 0 || now - g_preview.lastTick < 60) return;
+    g_preview.lastTick = now;
+    g_preview.bgra.resize(static_cast<size_t>(g_preview.width) * g_preview.height * 4);
+    if (!tumon::FitYuy2ToBgra(yuy2, width, height, stride, g_preview.bgra.data(), g_preview.width, g_preview.height)) return;
+    g_preview.has = true;
+    if (!g_preview.pending) g_preview.pending = PostMessageW(window, WM_APP_PREVIEW, 0, 0) != FALSE;
+}
 
 const tumon::Strings* ChooseLanguage(const std::wstring& setting) {
     if (setting == L"id") return &tumon::kIndonesian;
@@ -76,6 +106,10 @@ std::wstring DescribeStatus() {
     switch (g_app.sending ? s.state : tumon::FeederState::Stopped) {
         case tumon::FeederState::Waiting: return t.statusWaiting;
         case tumon::FeederState::Streaming: {
+            if (s.consumers <= 0) {  // on only for the preview
+                swprintf_s(buffer, t.statusPreviewOnly, s.camera.c_str(), s.width, s.height);
+                return buffer;
+            }
             swprintf_s(buffer, t.statusStreaming, s.camera.c_str(), s.width, s.height);
             std::wstring out = buffer;
             if (s.picturesPerSecond > 0) {
@@ -144,6 +178,75 @@ void TrayRemove() {
     Shell_NotifyIconW(NIM_DELETE, &data);
 }
 
+// ------------------------------------------------------------------------------------------ preview
+
+// What the preview area says when there is no picture; also its accessible name.
+std::wstring PreviewText() {
+    const tumon::Strings& t = *g_app.text;
+    if (!g_app.settings.showPreview) return t.previewOff;
+    if (!g_app.sending) return t.previewStopped;
+    if (g_app.lastStatus.state != tumon::FeederState::Streaming) return t.previewWaiting;
+    wchar_t buffer[600];
+    swprintf_s(buffer, t.previewShowing, g_app.lastStatus.camera.c_str());
+    return buffer;
+}
+
+// Decides whether the camera is wanted for the preview and refreshes the preview area.
+void UpdatePreview() {
+    const HWND window = g_app.window;
+    const bool wanted = g_app.sending && g_app.settings.showPreview && IsWindowVisible(window) && !IsIconic(window);
+    const HWND picture = GetDlgItem(window, IDC_PREVIEW);
+    {
+        RECT area{};
+        GetClientRect(picture, &area);
+        std::lock_guard<std::mutex> hold(g_preview.lock);
+        g_preview.width = area.right;
+        g_preview.height = area.bottom;
+        g_preview.wanted = wanted;
+        // Never leave an old picture up once the camera is closed.
+        if (!wanted || g_app.lastStatus.state != tumon::FeederState::Streaming) g_preview.has = false;
+    }
+    g_app.feeder.SetPreview(wanted);
+
+    const std::wstring text = PreviewText();
+    wchar_t current[600] = L"";
+    GetWindowTextW(picture, current, 600);
+    if (text != current) SetWindowTextW(picture, text.c_str());
+    InvalidateRect(picture, nullptr, FALSE);
+}
+
+void DrawPreview(const DRAWITEMSTRUCT& item) {
+    const int width = item.rcItem.right - item.rcItem.left;
+    const int height = item.rcItem.bottom - item.rcItem.top;
+    {
+        std::lock_guard<std::mutex> hold(g_preview.lock);
+        if (g_preview.has && width == g_preview.width && height == g_preview.height) {
+            BITMAPINFO info{};
+            info.bmiHeader.biSize = sizeof(info.bmiHeader);
+            info.bmiHeader.biWidth = width;
+            info.bmiHeader.biHeight = -height;  // top row first
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            SetDIBitsToDevice(item.hDC, 0, 0, width, height, 0, 0, 0, height, g_preview.bgra.data(), &info, DIB_RGB_COLORS);
+            return;
+        }
+    }
+    // No picture: plain system colours, so it stays readable in high contrast.
+    RECT area = item.rcItem;
+    FillRect(item.hDC, &area, GetSysColorBrush(COLOR_WINDOW));
+    FrameRect(item.hDC, &area, GetSysColorBrush(COLOR_GRAYTEXT));
+    SetBkMode(item.hDC, TRANSPARENT);
+    SetTextColor(item.hDC, GetSysColor(COLOR_WINDOWTEXT));
+    const HFONT font = reinterpret_cast<HFONT>(SendMessageW(g_app.window, WM_GETFONT, 0, 0));
+    const HGDIOBJ old = font ? SelectObject(item.hDC, font) : nullptr;
+    const std::wstring text = PreviewText();
+    RECT measure{0, 0, width - 16, 0};
+    DrawTextW(item.hDC, text.c_str(), -1, &measure, DT_WORDBREAK | DT_CENTER | DT_CALCRECT);
+    RECT place{8, (height - measure.bottom) / 2, width - 8, height};
+    DrawTextW(item.hDC, text.c_str(), -1, &place, DT_WORDBREAK | DT_CENTER);
+    if (old) SelectObject(item.hDC, old);
+}
+
 // ------------------------------------------------------------------------------------------ window
 
 void ShowStatus(bool announce) {
@@ -171,6 +274,8 @@ void ApplyTexts() {
     SetDlgItemTextW(w, IDC_HELPTEXT, t.help);
     SetDlgItemTextW(w, IDC_LANG_LABEL, t.languageLabel);
     SetDlgItemTextW(w, IDC_EXIT, t.exitButton);
+    SetDlgItemTextW(w, IDC_PREVIEW_LABEL, t.previewLabel);
+    SetDlgItemTextW(w, IDC_SHOWPREVIEW, t.showPreview);
 
     HWND language = GetDlgItem(w, IDC_LANG);
     ComboBox_ResetContent(language);
@@ -180,6 +285,7 @@ void ApplyTexts() {
     ComboBox_SetCurSel(language, g_app.settings.language == L"en" ? 1 : g_app.settings.language == L"id" ? 2 : 0);
     UpdateButtons();
     ShowStatus(false);
+    UpdatePreview();
 }
 
 std::wstring SelectedCamera() {
@@ -215,6 +321,7 @@ void StopSending() {
     g_app.shownState = tumon::FeederState::Stopped;
     UpdateButtons();
     ShowStatus(true);
+    UpdatePreview();
 }
 
 void StartSending() {
@@ -234,12 +341,16 @@ void StartSending() {
     g_app.shownState = tumon::FeederState::Stopped;
 
     const HWND window = g_app.window;
+    options.onPicture = [window](const uint8_t* yuy2, int width, int height, int stride) {
+        OnPicture(window, yuy2, width, height, stride);
+    };
     g_app.feeder.Start(options, [window](const tumon::FeederStatus& status) {
         auto copy = std::make_unique<tumon::FeederStatus>(status);
         if (PostMessageW(window, WM_APP_STATUS, 0, reinterpret_cast<LPARAM>(copy.get()))) copy.release();
     });
     UpdateButtons();
     ShowStatus(true);
+    UpdatePreview();
 }
 
 void ShowMainWindow() {
@@ -288,6 +399,7 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             TrayAdd();
             CheckDlgButton(window, IDC_AUTOSTART, g_app.settings.startSendingOnOpen ? BST_CHECKED : BST_UNCHECKED);
             CheckDlgButton(window, IDC_RUNATLOGIN, tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
+            CheckDlgButton(window, IDC_SHOWPREVIEW, g_app.settings.showPreview ? BST_CHECKED : BST_UNCHECKED);
             RefreshCameras();
             ApplyTexts();
             if (g_app.settings.startSendingOnOpen && g_app.installed) StartSending();
@@ -321,6 +433,11 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     CheckDlgButton(window, IDC_RUNATLOGIN, tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
                     return TRUE;
                 }
+                case IDC_SHOWPREVIEW:
+                    g_app.settings.showPreview = IsDlgButtonChecked(window, IDC_SHOWPREVIEW) == BST_CHECKED;
+                    tumon::SaveSettings(g_app.settings);
+                    UpdatePreview();
+                    return TRUE;
                 case IDC_LANG:
                     if (HIWORD(wParam) == CBN_SELCHANGE) {
                         const int index = ComboBox_GetCurSel(GetDlgItem(window, IDC_LANG));
@@ -350,7 +467,9 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         case WM_APP_STATUS: {
             std::unique_ptr<tumon::FeederStatus> status(reinterpret_cast<tumon::FeederStatus*>(lParam));
             if (!g_app.sending) return TRUE;  // a late message from a feeder that was already stopped
-            const bool changed = status->state != g_app.shownState;
+            // Announce when the state changes, and when the first app starts or the last one stops using the camera.
+            const bool changed = status->state != g_app.shownState ||
+                                 (status->consumers > 0) != (g_app.lastStatus.consumers > 0);
             g_app.lastStatus = *status;
             g_app.shownState = status->state;
             if (status->state == tumon::FeederState::AlreadyRunning) {
@@ -360,11 +479,39 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 UpdateButtons();
                 SetDlgItemTextW(window, IDC_STATUS, text.c_str());
                 Announce(window, text);
+                UpdatePreview();
                 return TRUE;
             }
             ShowStatus(changed);  // announce changes of state, not the picture count every two seconds
+            if (changed) UpdatePreview();
             return TRUE;
         }
+
+        case WM_APP_PREVIEW: {
+            {
+                std::lock_guard<std::mutex> hold(g_preview.lock);
+                g_preview.pending = false;
+            }
+            InvalidateRect(GetDlgItem(window, IDC_PREVIEW), nullptr, FALSE);
+            return TRUE;
+        }
+
+        case WM_DRAWITEM:
+            if (wParam == IDC_PREVIEW) {
+                DrawPreview(*reinterpret_cast<const DRAWITEMSTRUCT*>(lParam));
+                return TRUE;
+            }
+            break;
+
+        // Shown, hidden, minimized or restored: look again once Windows has finished changing the window.
+        case WM_SHOWWINDOW:
+        case WM_SIZE:
+            PostMessageW(window, WM_APP_PREVIEW_UPDATE, 0, 0);
+            break;
+
+        case WM_APP_PREVIEW_UPDATE:
+            UpdatePreview();
+            return TRUE;
 
         case WM_APP_TRAY:
             switch (LOWORD(lParam)) {

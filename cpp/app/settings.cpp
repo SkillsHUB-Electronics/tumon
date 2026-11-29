@@ -43,6 +43,7 @@ Settings LoadSettings() {
     s.startSendingOnOpen = ReadBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     s.language = ReadString(key, L"Language", s.language);
     s.trayHintShown = ReadBool(key, L"TrayHintShown", s.trayHintShown);
+    s.showPreview = ReadBool(key, L"ShowPreview", s.showPreview);
     RegCloseKey(key);
     return s;
 }
@@ -54,6 +55,7 @@ void SaveSettings(const Settings& s) {
     WriteBool(key, L"StartSendingOnOpen", s.startSendingOnOpen);
     WriteString(key, L"Language", s.language);
     WriteBool(key, L"TrayHintShown", s.trayHintShown);
+    WriteBool(key, L"ShowPreview", s.showPreview);
     RegCloseKey(key);
 }
 

@@ -5,7 +5,7 @@ LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 
 // Standard controls only: screen readers (Narrator, NVDA, JAWS) understand them. Each input follows its label so
 // the label becomes its accessible name, and the order below is the Tab order. All texts are set at run time.
-IDD_MAIN DIALOGEX 0, 0, 300, 236
+IDD_MAIN DIALOGEX 0, 0, 534, 236
 STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "Tumon"
@@ -24,6 +24,10 @@ BEGIN
     LTEXT           "", IDC_LANG_LABEL, 7, 215, 50, 9
     COMBOBOX        IDC_LANG, 60, 213, 90, 60, CBS_DROPDOWNLIST | WS_TABSTOP
     PUSHBUTTON      "", IDC_EXIT, 232, 213, 61, 15
+    // Right column: what the camera sees. The picture's window text is its accessible name.
+    LTEXT           "", IDC_PREVIEW_LABEL, 307, 8, 220, 9
+    CONTROL         "", IDC_PREVIEW, "Static", SS_OWNERDRAW, 307, 19, 220, 117
+    AUTOCHECKBOX    "", IDC_SHOWPREVIEW, 307, 142, 220, 11, WS_TABSTOP
 END
 
 // The first icon resource is also the program's icon in Explorer, the Start menu and the taskbar.

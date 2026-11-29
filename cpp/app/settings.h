@@ -10,6 +10,7 @@ struct Settings {
     bool startSendingOnOpen = false;     // press Start automatically
     std::wstring language = L"auto";     // "auto", "en" or "id"
     bool trayHintShown = false;          // the "still running" balloon was shown once
+    bool showPreview = true;             // show the camera picture in the window while sending
 };
 
 Settings LoadSettings();

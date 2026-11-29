@@ -45,7 +45,8 @@
   `Global\TumonCameraFrames-v1` created by the source (a service may create `Global` objects; a normal program may
   not), opened by the feeder. Header + 3 YUY2 slots (max 1920x1080). No locks: each slot has a sequence number, 0
   while being written, so a reader that copied a torn picture notices and skips it. A count of running streams lets
-  the feeder open the real camera only while Tumon Camera is in use (the camera light stays off otherwise). If the
+  the feeder open the real camera only while Tumon Camera is in use (the camera light stays off otherwise; the app's
+  preview is the one exception, while its window is visible). If the
   feeder is silent for one second the source falls back to the logo picture. Access list: system, administrators,
   Local Service, interactively logged-on users. The older sketch follows.
 - **Shared memory channel (original plan).** A named memory-mapped ring buffer with a header (version, width, height, format,

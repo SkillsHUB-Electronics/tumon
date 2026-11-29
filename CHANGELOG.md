@@ -7,6 +7,17 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Preview in the app window.** After *Start*, `Tumon.exe` shows what the camera sees, next to the controls, even
+  before any program uses Tumon Camera. A *Show preview* check box (on by default) turns it off. The camera is held open
+  for the preview only while the window is visible; hiding or minimizing it releases the camera unless another program
+  is using Tumon Camera. The status text says when the camera is on only for the preview. English and Bahasa Indonesia.
+  Built and tests pass. The live picture shows in the preview with the build run from the build folder on the build
+  PC (user-reported). Not yet reported: the camera light going off when the window is minimized, and the preview
+  while TeamTalk uses the camera.
+- Known gap: a screen-reader user is told that the preview is on, but not what is in the picture (for example whether
+  anyone is in frame), which [docs/accessibility.md](docs/accessibility.md) asks for.
+
 ### Verified
 - `v0.2.0` published as a GitHub pre-release (2026-11-28, on the maintainer's instruction), tag on the merge commit,
   asset digest equal to the local installer.

@@ -31,6 +31,14 @@ struct Strings {
     const wchar_t* statusAlreadyRunning;
     const wchar_t* statusNotInstalled;
     const wchar_t* statusNoCamera;
+
+    const wchar_t* previewLabel;
+    const wchar_t* showPreview;
+    const wchar_t* previewStopped;
+    const wchar_t* previewOff;
+    const wchar_t* previewWaiting;
+    const wchar_t* previewShowing;     // %s camera
+    const wchar_t* statusPreviewOnly;  // %s camera, %u width, %u height
 };
 
 inline const Strings kEnglish = {
@@ -62,6 +70,14 @@ inline const Strings kEnglish = {
     L"Another Tumon program is already sending a camera. Close it first.",
     L"Tumon Camera is not installed on this PC. Run the Tumon installer again.",
     L"No camera found. Connect a camera, then choose Refresh list.",
+
+    L"Preview:",
+    L"Show pre&view (turns the camera on)",
+    L"Press Start to see your camera.",
+    L"Preview is turned off.",
+    L"Waiting for the camera...",
+    L"Preview of %s",
+    L"%s is on at %ux%u for the preview. No app is using Tumon Camera yet.",
 };
 
 inline const Strings kIndonesian = {
@@ -93,6 +109,14 @@ inline const Strings kIndonesian = {
     L"Program Tumon lain sudah mengirim kamera. Tutup dulu program itu.",
     L"Tumon Camera belum terpasang di PC ini. Jalankan lagi pemasang Tumon.",
     L"Kamera tidak ditemukan. Sambungkan kamera, lalu pilih Muat ulang daftar.",
+
+    L"Pratinjau:",
+    L"Tampilkan prat&injau (kamera menyala)",
+    L"Tekan Mulai untuk melihat kamera Anda.",
+    L"Pratinjau dimatikan.",
+    L"Menunggu kamera...",
+    L"Pratinjau %s",
+    L"%s menyala pada %ux%u untuk pratinjau. Belum ada aplikasi yang memakai Tumon Camera.",
 };
 
 }  // namespace tumon

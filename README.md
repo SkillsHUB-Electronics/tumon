@@ -51,7 +51,7 @@
 
 <table>
 <tr>
-<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a camera source list showing Surface Camera Front, a Refresh list button, a large Start button, a status box that says Stopped, two start-up check boxes, TeamTalk setup instructions, a language list and an Exit button" width="100%"><p align="center"><sub><b>The app.</b> Choose a camera, press Start. The TeamTalk settings to pick are written in the window, where a screen reader can read them.</sub></p></td>
+<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a camera source list showing Surface Camera Front, a Refresh list button, a large Start button, a status box that says Stopped, two start-up check boxes, TeamTalk setup instructions, a language list and an Exit button; on the right a preview area saying Press Start to see your camera, with a Show preview check box" width="100%"><p align="center"><sub><b>The app.</b> Choose a camera, press Start. The TeamTalk settings to pick are written in the window, where a screen reader can read them. The preview on the right is in the next version, not yet in 0.2.0.</sub></p></td>
 <td width="58%" valign="top"><img src="docs/images/camera-idle.png" alt="The picture Tumon Camera shows with no source: the Tumon logo and the words Virtual Camera on a light blue background, with a turning circle underneath" width="100%"><p align="center"><sub><b>No source yet.</b> The logo with a turning circle, so the other side can tell the video is alive.</sub></p></td>
 </tr>
 </table>
@@ -69,7 +69,8 @@ Tumon is a real Windows camera that offers YUY2 and converts what your camera gi
 in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision is
 [ADR 0001](docs/decisions/0001-media-foundation-virtual-camera.md).
 
-- **Camera on only while used.** Your real camera opens when a program uses Tumon Camera and closes afterwards.
+- **Camera on only while needed.** Your real camera opens when a program uses Tumon Camera and closes afterwards. In the
+  next version the app can also show a preview, which turns the camera on while its window is visible.
 - **Built for keyboard and screen readers.** Standard Windows controls, in English and Bahasa Indonesia.
 - **Local.** Tumon itself sends nothing over the network. MIT-licensed source.
 
@@ -123,7 +124,7 @@ Camera ─▶ Tumon.exe (read, convert to YUY2) ─▶ shared memory ─▶ Tumo
 |---|---|---|
 | Camera | [`cpp/src/source`](cpp/src/source) | Media Foundation media source, loaded by the Windows Frame Server |
 | Channel | [`cpp/src/channel`](cpp/src/channel) | Shared-memory hand-over of pictures from the app to the camera |
-| Engine | [`cpp/src/feeder`](cpp/src/feeder) | Reads the real camera only while Tumon Camera is in use |
+| Engine | [`cpp/src/feeder`](cpp/src/feeder) | Reads the real camera only while Tumon Camera is in use or the preview is shown |
 | App | [`cpp/app`](cpp/app) | Native Win32 window and tray icon ([ADR 0002](docs/decisions/0002-native-win32-app.md)) |
 | Tools | [`cpp/tools`](cpp/tools) | Register the camera, feed from a terminal, self-test, list camera formats |
 | Packaging | [`packaging/windows`](packaging/windows) | Inno Setup installer |

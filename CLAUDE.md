@@ -41,7 +41,8 @@ Key facts that are easy to miss:
   each with the maintainer's explicit approval; every later release needs their approval again). The published 0.2.0
   installer file had not been install-tested when it was published (see the CHANGELOG). CI
   (`.github/workflows/ci.yml`) builds on Windows and runs all five CTest tests. Built: camera source DLL, tools, app,
-  installer. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
+  installer. The app has a preview (not yet released): it holds the camera
+  open only while Start is on, the window is visible and *Show preview* is ticked. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
   tables in `cpp/app/strings.h` (English and Bahasa Indonesia).
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
   `assets/idle`, prepared by `tools/make_idle.py` (the spinner position constants there and in `idle_screen.cpp` must

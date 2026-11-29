@@ -1,8 +1,8 @@
 // The engine that reads a real camera and feeds Tumon Camera through the frame channel. Used by the app
 // (tumon.exe) and by the console tool (tumon_feeder.exe).
 //
-// It runs on its own thread. The real camera is opened only while some program is using Tumon Camera, so the
-// camera's light is on only then, and only one feeder per channel can run at a time.
+// It runs on its own thread. The real camera is opened only while some program is using Tumon Camera, or while the
+// caller asks for a preview, so the camera's light is on only then. Only one feeder per channel can run at a time.
 #pragma once
 
 #include <windows.h>
@@ -28,6 +28,9 @@ struct FeederOptions {
     UINT32 height = 720;
     UINT32 fps = 30;
     bool always = false;  // keep the real camera open even when nobody uses Tumon Camera
+    // For a preview: called on the feeder thread with each YUY2 picture while SetPreview(true). It must return
+    // quickly and must not wait for the thread that calls Stop().
+    std::function<void(const uint8_t* yuy2, int width, int height, int stride)> onPicture;
 };
 
 enum class FeederState {
@@ -63,6 +66,8 @@ public:
     void Start(const FeederOptions& options, Callback callback);
     void Stop();  // waits for the thread to end
     bool Running() const { return running_; }
+    // While true, the real camera stays open (even with no program using Tumon Camera) and onPicture is called.
+    void SetPreview(bool wanted) { preview_ = wanted; }
 
 private:
     void Run(FeederOptions options, Callback callback);
@@ -70,6 +75,7 @@ private:
     std::thread thread_;
     std::atomic<bool> stop_{false};
     std::atomic<bool> running_{false};
+    std::atomic<bool> preview_{false};
 };
 
 }  // namespace tumon

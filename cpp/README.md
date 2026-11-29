@@ -8,7 +8,7 @@ The Windows-side camera. **Status: Milestone 0 test camera**, not the final prod
 | `tumon_vcam_host.exe` | Registers the camera with `MFCreateVirtualCamera` and keeps it alive while it runs (a "session" camera). |
 | `tumon_vcam_ctl.exe` | `install` / `remove` / `status`: makes "Tumon Camera" a **permanent** camera (system lifetime, all users; administrator) and removes it again. `status` needs no administrator rights. |
 | `Tumon.exe` | **The app** (`app/`): choose a camera, Start/Stop, tray icon, English and Bahasa Indonesia. Uses the same engine as the feeder (`src/feeder/camera_feeder.*`). |
-| `tumon_feeder.exe` | Reads a real camera (`--device "Surface Camera Front"`, `--list` shows the names), converts to YUY2 and feeds Tumon Camera through the shared-memory channel. Opens the real camera only while some program uses Tumon Camera. |
+| `tumon_feeder.exe` | Reads a real camera (`--device "Surface Camera Front"`, `--list` shows the names), converts to YUY2 and feeds Tumon Camera through the shared-memory channel. Opens the real camera only while some program uses Tumon Camera (the app also while its preview is shown). |
 | `tumon_selftest.exe` | Loads the DLL directly (no registration, no administrator rights) and verifies every media type through a Media Foundation source reader: frame count, byte size, moving picture, 30 fps pacing, live pictures and the return to the logo picture. |
 | `tumon_mfinfo.exe` | Lists every Media Foundation video device with its **native** media types; can read frames from one. This is how we learned what Iriun, the Surface camera and the SplitCam driver really offer. |
 | `test_frame_generator.exe` | Unit checks for the picture generator (sizes, no buffer overrun, colours, bad arguments). |

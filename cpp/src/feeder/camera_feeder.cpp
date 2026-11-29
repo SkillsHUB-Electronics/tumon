@@ -182,8 +182,9 @@ HRESULT OpenCamera(const FeederOptions& options, Camera* camera, bool* missing) 
     return S_OK;
 }
 
-// Reads one picture and publishes it.
-HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent) {
+// Reads one picture, publishes it (if some program has the channel open) and shows it to `preview` (if given).
+HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent,
+             const std::function<void(const uint8_t*, int, int, int)>* preview) {
     DWORD flags = 0;
     LONGLONG timestamp = 0;
     ComPtr<IMFSample> sample;
@@ -208,14 +209,20 @@ HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent) {
         BYTE* scanline0 = nullptr;
         LONG pitch = 0;
         if (SUCCEEDED(buffer2d->Lock2D(&scanline0, &pitch))) {
-            if (pitch > 0 && channel->Write(scanline0, w, h, pitch)) ++*sent;
+            if (pitch > 0) {
+                if (channel->IsOpen() && channel->Write(scanline0, w, h, pitch)) ++*sent;
+                if (preview) (*preview)(scanline0, w, h, pitch);
+            }
             buffer2d->Unlock2D();
         }
     } else {
         BYTE* data = nullptr;
         DWORD length = 0;
         if (SUCCEEDED(buffer->Lock(&data, nullptr, &length))) {
-            if (length >= static_cast<DWORD>(w) * h * 2 && channel->Write(data, w, h, w * 2)) ++*sent;
+            if (length >= static_cast<DWORD>(w) * h * 2) {
+                if (channel->IsOpen() && channel->Write(data, w, h, w * 2)) ++*sent;
+                if (preview) (*preview)(data, w, h, w * 2);
+            }
             buffer->Unlock();
         }
     }
@@ -288,6 +295,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     Camera camera;
     uint64_t sentAtLastReport = 0;
     ULONGLONG lastReport = GetTickCount64();
+    ULONGLONG lastChannelTry = 0;
     FeederState last = FeederState::Stopped;
     auto enter = [&](FeederState state) {
         if (state != last) {
@@ -303,14 +311,23 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     };
 
     while (!stop_) {
-        if (!channel.IsOpen() && !channel.Open()) {
-            enter(FeederState::Waiting);  // nobody has the camera open yet, so there is no frame channel
+        const bool preview = preview_ && options.onPicture;
+        // The channel exists only once some program has opened Tumon Camera; look for it a few times a second.
+        if (!channel.IsOpen() && GetTickCount64() - lastChannelTry >= 250) {
+            lastChannelTry = GetTickCount64();
+            channel.Open();
+        }
+        if (!channel.IsOpen() && !preview) {
+            if (camera.IsOpen()) camera.Close();
+            status.picturesPerSecond = 0;
+            status.consumers = 0;
+            enter(FeederState::Waiting);
             pause(250);
             continue;
         }
 
         status.consumers = channel.Consumers();
-        if (!options.always && status.consumers <= 0) {
+        if (!options.always && !preview && status.consumers <= 0) {
             if (camera.IsOpen()) camera.Close();
             status.picturesPerSecond = 0;
             enter(FeederState::Waiting);
@@ -336,7 +353,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             enter(FeederState::Streaming);
         }
 
-        const HRESULT hr = Pump(&camera, &channel, &status.sent);
+        const HRESULT hr = Pump(&camera, &channel, &status.sent, preview ? &options.onPicture : nullptr);
         if (FAILED(hr)) {
             camera.Close();
             status.error = hr;

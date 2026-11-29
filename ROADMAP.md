@@ -66,6 +66,10 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
   stated in the notes.
 - [ ] Known and accepted for now: the TeamTalk phone app shows red and blue swapped; some lag on phones.
 - [ ] Resolution and frame-rate selection.
+- [ ] Preview in the app window: built (camera held open only while Start is on, the window is visible and the box is
+  ticked) and the live picture shows (user report). Still to check: the camera light goes off when the window is
+  hidden or minimized, preview and TeamTalk together, CPU use.
+- [ ] Say in text whether anyone is in the picture, for users who cannot see the preview.
 - [x] Fallback picture when no source is active: the Tumon artwork with a turning circle (automated tests; seen in
   TeamTalk on the build PC, user report; part of 0.2.0).
 - [ ] Installer (Inno Setup): registers and unregisters the camera cleanly; code-signed.
