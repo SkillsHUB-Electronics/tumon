@@ -41,13 +41,14 @@ void CheckPage(const char* language, const char* page, const std::vector<const w
 
 void CheckLanguage(const char* language, const tumon::Strings& t) {
     // The source card is above every page; its Start button reads Stop while sending. Both states are checked.
-    for (const wchar_t* start : {t.start, t.stop}) {
+    for (const wchar_t* start : {t.start, t.stop}) for (const wchar_t* pause : {t.pause, t.resume}) {
         auto page = [&](const char* name, std::vector<const wchar_t*> own) {
-            own.insert(own.end(), {t.cameraLabel, t.networkButton, t.refresh, start});
+            own.insert(own.end(), {t.cameraLabel, t.networkButton, t.refresh, start, pause});
             CheckPage(language, name, own);
         };
         page("Video", {t.showPreview});
         page("Presentation", {t.insetEnable, t.insetCameraLabel});
+        page("Effects", {t.mirror, t.flip, t.lowLight, t.nameLabel, t.resetEffects});
         page("Guide", {t.troubleButton});
         page("Settings", {t.languageLabel, t.autoStart, t.runAtLogin, t.checkUpdates, t.checkNow, t.exitButton});
         page("About", {t.aboutLabel, t.releasesButton, t.privacyButton, t.noticesButton});

@@ -261,15 +261,6 @@ HRESULT ReadPicture(Camera* camera, Use&& use) {
     return S_OK;
 }
 
-// Reads one picture, publishes it (if some program has the channel open) and shows it to `preview` (if given).
-HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent,
-             const std::function<void(const uint8_t*, int, int, int)>* preview) {
-    return ReadPicture(camera, [&](const uint8_t* data, int w, int h, int stride) {
-        if (channel->IsOpen() && channel->Write(data, w, h, stride)) ++*sent;
-        if (preview) (*preview)(data, w, h, stride);
-    });
-}
-
 // Presentation mode's small camera. It is read on its own thread, because waiting for its next picture would slow the
 // main picture down; the newest picture is kept for drawing.
 class InsetCamera {
@@ -293,11 +284,16 @@ public:
         picture_.clear();
     }
 
-    // Draws the newest picture, if there is one, into `main`.
-    void DrawInto(uint8_t* main, int width, int height, Corner corner, InsetSize size) {
+    // Draws the newest picture, if there is one, with the camera effects into `main`.
+    void DrawInto(uint8_t* main, int width, int height, Corner corner, InsetSize size, const Effects& effects) {
         std::lock_guard<std::mutex> hold(lock_);
         if (picture_.empty()) return;
-        DrawInset(main, width, height, width * 2, picture_.data(), width_, height_, width_ * 2, corner, size);
+        const uint8_t* shown = picture_.data();
+        if (effects.Any()) {
+            changed_.resize(picture_.size());
+            if (ApplyEffects(picture_.data(), width_, height_, width_ * 2, effects, changed_.data())) shown = changed_.data();
+        }
+        DrawInset(main, width, height, width * 2, shown, width_, height_, width_ * 2, corner, size);
     }
 
 private:
@@ -354,6 +350,7 @@ private:
     std::atomic<bool> problem_{false};
     std::mutex lock_;
     std::vector<uint8_t> picture_;
+    std::vector<uint8_t> changed_;
     int width_ = 0;
     int height_ = 0;
 };
@@ -446,6 +443,32 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     InsetCamera inset;
     const bool useInset = !isCamera && !options.insetCamera.empty();
     std::vector<uint8_t> composed;
+    // Effects, label and cover as last set; copied only when they change.
+    Finishing finishing;
+    unsigned finishingSeen = 0;
+    std::vector<uint8_t> adjusted, labelled;
+    // A camera picture with effects and label, sent and shown.
+    auto deliverCamera = [&](const uint8_t* data, int w, int h, int stride, bool preview) {
+        if (finishing.effects.Any()) {
+            adjusted.resize(static_cast<size_t>(w) * h * 2);
+            if (ApplyEffects(data, w, h, stride, finishing.effects, adjusted.data())) {
+                data = adjusted.data();
+                stride = w * 2;
+            }
+        }
+        if (!finishing.label.empty()) {
+            labelled.resize(static_cast<size_t>(w) * h * 2);
+            for (int y = 0; y < h; ++y) {
+                memcpy(labelled.data() + static_cast<size_t>(y) * w * 2, data + static_cast<size_t>(y) * stride,
+                       static_cast<size_t>(w) * 2);
+            }
+            DrawLabel(labelled.data(), w, h, w * 2, finishing.label.data(), finishing.labelWidth, finishing.labelHeight, false);
+            data = labelled.data();
+            stride = w * 2;
+        }
+        if (channel.IsOpen() && channel.Write(data, w, h, stride)) ++status.sent;
+        if (preview) options.onPicture(data, w, h, stride);
+    };
     auto sourceOpen = [&]() { return isCamera ? camera.IsOpen() : isNetwork ? network.IsOpen() : capture.IsOpen(); };
     auto closeSource = [&]() {
         inset.Stop();  // the small camera is on only while the main source is
@@ -472,6 +495,11 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     };
 
     while (!stop_) {
+        if (finishingSeen != finishingChange_) {
+            std::lock_guard<std::mutex> hold(finishingLock_);
+            finishing = finishing_;
+            finishingSeen = finishingChange_;
+        }
         if (windowGone()) {  // for good: the app stops sending when it hears this
             closeSource();
             status.error = HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
@@ -500,6 +528,22 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             status.picturesPerSecond = 0;
             enter(FeederState::Waiting);
             pause(200);
+            continue;
+        }
+
+        // Paused: the camera or screen is closed (its light goes off) and the cover is sent in its place.
+        if (!finishing.cover.empty()) {
+            if (sourceOpen()) closeSource();
+            status.picturesPerSecond = 0;
+            if (channel.IsOpen() &&
+                channel.Write(finishing.cover.data(), finishing.coverWidth, finishing.coverHeight, finishing.coverWidth * 2)) {
+                ++status.sent;
+            }
+            if (preview) {
+                options.onPicture(finishing.cover.data(), finishing.coverWidth, finishing.coverHeight, finishing.coverWidth * 2);
+            }
+            enter(FeederState::Covered);
+            pacer.Wait();
             continue;
         }
 
@@ -534,7 +578,9 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
 
         HRESULT hr = S_OK;
         if (isCamera) {
-            hr = Pump(&camera, &channel, &status.sent, preview ? &options.onPicture : nullptr);
+            hr = ReadPicture(&camera, [&](const uint8_t* data, int w, int h, int stride) {
+                deliverCamera(data, w, h, stride, preview);
+            });
         } else {
             // A screen gives a picture only when something changes, and a network camera has its own rhythm, so send
             // the latest one at a steady 30 per second; otherwise Tumon Camera would think the feeder had stopped.
@@ -547,17 +593,31 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
                 enter(FeederState::Streaming);
             }
             if (SUCCEEDED(hr) && !picture.empty()) {
-                const uint8_t* out = picture.data();
-                if (useInset) {
-                    composed = picture;  // the source keeps its own picture unchanged for the next round
-                    inset.DrawInto(composed.data(), ScreenCapture::kWidth, ScreenCapture::kHeight,
-                                   static_cast<Corner>(insetCorner_.load()), static_cast<InsetSize>(insetSize_.load()));
-                    out = composed.data();
+                constexpr int w = ScreenCapture::kWidth, h = ScreenCapture::kHeight;
+                if (isNetwork && !useInset) {
+                    deliverCamera(picture.data(), w, h, w * 2, preview);
+                } else {
+                    const uint8_t* out = picture.data();
+                    if (isNetwork && finishing.effects.Any()) {  // a network camera is a camera too
+                        adjusted.resize(picture.size());
+                        if (ApplyEffects(out, w, h, w * 2, finishing.effects, adjusted.data())) out = adjusted.data();
+                    }
+                    if (useInset || !finishing.label.empty()) {
+                        composed.assign(out, out + picture.size());  // the source keeps its picture for the next round
+                        if (useInset) {
+                            inset.DrawInto(composed.data(), w, h, static_cast<Corner>(insetCorner_.load()),
+                                           static_cast<InsetSize>(insetSize_.load()), finishing.effects);
+                        }
+                        if (!finishing.label.empty()) {  // not on top of the small camera
+                            const bool right = useInset && static_cast<Corner>(insetCorner_.load()) == Corner::BottomLeft;
+                            DrawLabel(composed.data(), w, h, w * 2, finishing.label.data(), finishing.labelWidth,
+                                      finishing.labelHeight, right);
+                        }
+                        out = composed.data();
+                    }
+                    if (channel.IsOpen() && channel.Write(out, w, h, w * 2)) ++status.sent;
+                    if (preview) options.onPicture(out, w, h, w * 2);
                 }
-                if (channel.IsOpen() && channel.Write(out, ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2)) {
-                    ++status.sent;
-                }
-                if (preview) options.onPicture(out, ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2);
             }
             if (useInset && SUCCEEDED(hr) && inset.Problem() != status.insetProblem) {
                 status.insetProblem = !status.insetProblem;

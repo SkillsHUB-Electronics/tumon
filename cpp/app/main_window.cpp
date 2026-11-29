@@ -16,12 +16,14 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScreen>
 #include <QShortcut>
+#include <QSlider>
 #include <QStackedWidget>
 #include <QStyleHints>
 #include <QSystemTrayIcon>
@@ -47,8 +49,9 @@ namespace {
 
 constexpr int kVideoTab = 0;
 constexpr int kPresentationTab = 1;
-constexpr int kSettingsTab = 3;
-constexpr int kTabs = 5;
+constexpr int kEffectsTab = 2;
+constexpr int kSettingsTab = 4;
+constexpr int kTabs = 6;
 
 // This build's version; TUMON_PRETEND_VERSION ("X.Y.Z") replaces it to try the update notice.
 Version ThisVersion() {
@@ -180,6 +183,7 @@ void MainWindow::Build() {
     pages_ = new QStackedWidget;
     pages_->addWidget(BuildVideoPage());
     pages_->addWidget(BuildPresentationPage());
+    pages_->addWidget(BuildEffectsPage());
     pages_->addWidget(BuildGuidePage());
     pages_->addWidget(BuildSettingsPage());
     pages_->addWidget(BuildAboutPage());
@@ -197,6 +201,9 @@ void MainWindow::Build() {
     row->addWidget(stateWord_);
     row->addSpacing(14);
     row->addWidget(status_, 1);
+    pause_ = new QPushButton;
+    row->addWidget(pause_);
+    connect(pause_, &QPushButton::clicked, this, [this] { SetPaused(!paused_); });
     statusCard->setMinimumHeight(58);
     body->addWidget(statusCard);
 
@@ -396,6 +403,198 @@ void MainWindow::UpdateInsetControls() {
     insetPreview_->SetGuide(on && !cameraSource && !sending_, Plain(text_->insetGuide), settings_.insetCorner, settings_.insetSize);
 }
 
+// Mirror, turn, zoom, colour and a name, with the picture beside them.
+QWidget* MainWindow::BuildEffectsPage() {
+    auto* card = Card();
+    auto* layout = new QHBoxLayout(card);
+    layout->setSpacing(16);
+
+    auto* left = new QVBoxLayout;
+    effectsPreviewLabel_ = Heading();
+    left->addWidget(effectsPreviewLabel_);
+    left->addWidget(effectsPreview_ = new Preview, 1);
+    effectsHint_ = new QLabel;
+    effectsHint_->setObjectName("muted");
+    effectsHint_->setWordWrap(true);
+    left->addWidget(effectsHint_);
+    layout->addLayout(left, 2);
+
+    auto* shape = new QVBoxLayout;
+    shape->setSpacing(6);
+    mirror_ = new QCheckBox;
+    flip_ = new QCheckBox;
+    shape->addWidget(mirror_);
+    shape->addWidget(flip_);
+    rotateLabel_ = new QLabel;
+    shape->addWidget(rotateLabel_);
+    auto* turns = new QGridLayout;
+    auto* turnGroup = new QButtonGroup(this);
+    for (int i = 0; i < 4; ++i) {
+        rotate_[i] = new QRadioButton(QString::number(i * 90) + QChar(0x00B0));
+        rotate_[i]->setObjectName("segment");
+        turnGroup->addButton(rotate_[i], i);
+        turns->addWidget(rotate_[i], i / 2, i % 2);
+    }
+    shape->addLayout(turns);
+    auto* colour = new QVBoxLayout;
+    colour->setSpacing(6);
+    // zoom, left-right, up-down beside the shape; brightness, contrast, warmth in the other column
+    const int least[6] = {100, -100, -100, -100, -100, -100};
+    const int most[6] = {300, 100, 100, 100, 100, 100};
+    for (int i = 0; i < 6; ++i) {
+        QVBoxLayout* column = i < 3 ? shape : colour;
+        auto* top = new QHBoxLayout;
+        sliderLabel_[i] = new QLabel;
+        sliderValue_[i] = new QLabel;
+        sliderValue_[i]->setObjectName("muted");
+        top->addWidget(sliderLabel_[i]);
+        top->addStretch(1);
+        top->addWidget(sliderValue_[i]);
+        slider_[i] = new QSlider(Qt::Horizontal);
+        slider_[i]->setRange(least[i], most[i]);
+        slider_[i]->setSingleStep(5);
+        slider_[i]->setPageStep(25);
+        slider_[i]->setFocusPolicy(Qt::TabFocus);
+        sliderLabel_[i]->setBuddy(slider_[i]);
+        column->addLayout(top);
+        column->addWidget(slider_[i]);
+    }
+    lowLight_ = new QCheckBox;
+    nameLabel_ = new QLabel;
+    name_ = new QLineEdit;
+    name_->setMaxLength(40);
+    nameLabel_->setBuddy(name_);
+    reset_ = new QPushButton;
+    colour->addWidget(lowLight_);
+    colour->addWidget(nameLabel_);
+    colour->addWidget(name_);
+    colour->addWidget(reset_);
+    shape->addStretch(1);
+    colour->addStretch(1);
+    layout->addLayout(shape, 1);
+    layout->addLayout(colour, 1);
+
+    ShowEffects();
+    auto changed = [this] {
+        SaveSettings(settings_);
+        ApplyFinishing();
+    };
+    connect(mirror_, &QCheckBox::toggled, this, [this, changed](bool on) {
+        settings_.effects.mirror = on;
+        changed();
+    });
+    connect(flip_, &QCheckBox::toggled, this, [this, changed](bool on) {
+        settings_.effects.flip = on;
+        changed();
+    });
+    connect(turnGroup, &QButtonGroup::idClicked, this, [this, changed](int id) {
+        settings_.effects.rotate = id * 90;
+        changed();
+    });
+    int* values[6] = {&settings_.effects.zoom,       &settings_.effects.panX,     &settings_.effects.panY,
+                      &settings_.effects.brightness, &settings_.effects.contrast, &settings_.effects.warmth};
+    for (int i = 0; i < 6; ++i) {
+        int* value = values[i];
+        connect(slider_[i], &QSlider::valueChanged, this, [this, i, value, changed](int now) {
+            *value = now;
+            sliderValue_[i]->setText(i == 0 ? QString::number(now) + "%" : QString::number(now));
+            changed();
+        });
+    }
+    connect(lowLight_, &QCheckBox::toggled, this, [this, changed](bool on) {
+        settings_.effects.lowLight = on;
+        changed();
+    });
+    connect(name_, &QLineEdit::textChanged, this, [this, changed](const QString& text) {
+        settings_.videoLabel = text.trimmed().toStdWString();
+        changed();
+    });
+    connect(reset_, &QPushButton::clicked, this, [this] {
+        settings_.effects = Effects{};
+        SaveSettings(settings_);
+        ShowEffects();
+        ApplyFinishing();
+    });
+    return card;
+}
+
+void MainWindow::ShowEffects() {
+    const Effects& e = settings_.effects;
+    const int values[6] = {e.zoom, e.panX, e.panY, e.brightness, e.contrast, e.warmth};
+    const QSignalBlocker quiet[] = {QSignalBlocker(mirror_), QSignalBlocker(flip_), QSignalBlocker(lowLight_),
+                                    QSignalBlocker(name_)};
+    mirror_->setChecked(e.mirror);
+    flip_->setChecked(e.flip);
+    lowLight_->setChecked(e.lowLight);
+    rotate_[(e.rotate / 90) % 4]->setChecked(true);
+    name_->setText(QString::fromStdWString(settings_.videoLabel));
+    for (int i = 0; i < 6; ++i) {
+        const QSignalBlocker still(slider_[i]);
+        slider_[i]->setValue(values[i]);
+        sliderValue_[i]->setText(i == 0 ? QString::number(values[i]) + "%" : QString::number(values[i]));
+    }
+}
+
+void MainWindow::ApplyFinishing() {
+    Finishing finishing;
+    finishing.effects = settings_.effects;
+    // The name as coverage values, drawn once here; the engine scales it to each picture.
+    const QString name = QString::fromStdWString(settings_.videoLabel);
+    if (!name.isEmpty()) {
+        QFont font("Segoe UI");
+        font.setPixelSize(44);
+        font.setBold(true);
+        const int width = QFontMetrics(font).horizontalAdvance(name) + 32;
+        QImage mask(width, 64, QImage::Format_Grayscale8);
+        mask.fill(0);
+        QPainter p(&mask);
+        p.setRenderHint(QPainter::TextAntialiasing);
+        p.setFont(font);
+        p.setPen(Qt::white);
+        p.drawText(mask.rect(), Qt::AlignCenter, name);
+        p.end();
+        finishing.labelWidth = mask.width();
+        finishing.labelHeight = mask.height();
+        for (int y = 0; y < mask.height(); ++y) {
+            finishing.label.insert(finishing.label.end(), mask.constScanLine(y), mask.constScanLine(y) + mask.width());
+        }
+    }
+    if (paused_) {  // the idle artwork with "Video paused" under it
+        QImage cover(1280, 720, QImage::Format_RGB32);
+        cover.fill(QColor(0x14, 0x18, 0x1e));
+        QPainter p(&cover);
+        p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        p.drawImage(cover.rect(), QImage(":/art/idle.png"));
+        QFont font("Segoe UI");
+        font.setPixelSize(44);
+        font.setBold(true);
+        p.setFont(font);
+        const QString words = Plain(text_->coverText);
+        const int width = QFontMetrics(font).horizontalAdvance(words) + 80;
+        const QRect pill((1280 - width) / 2, 590, width, 84);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0x0b, 0x1f, 0x4b));
+        p.drawRoundedRect(pill, 42, 42);
+        p.setPen(Qt::white);
+        p.drawText(pill, Qt::AlignCenter, words);
+        p.end();
+        finishing.coverWidth = cover.width();
+        finishing.coverHeight = cover.height();
+        finishing.cover.resize(static_cast<size_t>(cover.width()) * cover.height() * 2);
+        BgraToYuy2(cover.constBits(), cover.width(), cover.height(), static_cast<int>(cover.bytesPerLine()),
+                   finishing.cover.data());
+    }
+    feeder_.SetFinishing(finishing);
+}
+
+void MainWindow::SetPaused(bool paused) {
+    if (!sending_) return;
+    paused_ = paused;
+    ApplyFinishing();
+    ShowStatus(true);
+    UpdatePreview();
+}
+
 QWidget* MainWindow::BuildGuidePage() {
     auto* card = Card();
     auto* layout = new QHBoxLayout(card);
@@ -569,6 +768,7 @@ void MainWindow::FillTrayMenu() {
     QAction* open = trayMenu_->addAction(T(text_->trayOpen), this, [this] { ShowAndRaise(); });
     trayMenu_->setDefaultAction(open);
     trayMenu_->addAction(T(sending_ ? text_->stop : text_->start), this, [this] { sending_ ? StopSending() : StartSending(); });
+    if (sending_) trayMenu_->addAction(T(paused_ ? text_->resume : text_->pause), this, [this] { SetPaused(!paused_); });
     // Choosing here follows the same rules as the list: a screen or window is not shared until Start is chosen.
     QMenu* sources = trayMenu_->addMenu(T(text_->traySource));
     for (int i = 0; i < combo_->count(); ++i) {
@@ -606,7 +806,7 @@ void MainWindow::SetIcons() {
     const QColor ink = contrast ? palette().color(QPalette::ButtonText) : theme.text;
     const QColor accent = contrast ? ink : theme.accentText;
     const QColor white = contrast ? palette().color(QPalette::HighlightedText) : QColor(Qt::white);
-    const char16_t glyphs[kTabs] = {kGlyphVideo, kGlyphMonitor, kGlyphGuide, kGlyphSettings, kGlyphInfo};
+    const char16_t glyphs[kTabs] = {kGlyphVideo, kGlyphMonitor, kGlyphEffects, kGlyphGuide, kGlyphSettings, kGlyphInfo};
     for (int i = 0; i < kTabs; ++i) tabs_->setTabIcon(i, Glyph(glyphs[i], ink, white));
     cameraIcon_->setPixmap(Glyph(kGlyphCamera, accent, accent).pixmap(44, 44));
     previewIcon_->setPixmap(Glyph(kGlyphMonitor, accent, accent).pixmap(20, 20));
@@ -614,12 +814,13 @@ void MainWindow::SetIcons() {
     network_->setIcon(Glyph(kGlyphSettings, network_->isEnabled() ? ink : theme.muted, ink));
     start_->setIcon(Glyph(sending_ ? kGlyphStop : kGlyphPlay, contrast ? ink : white, white));
     exit_->setIcon(Glyph(kGlyphPower, ink, ink));
+    pause_->setIcon(Glyph(paused_ ? kGlyphPlay : kGlyphPause, ink, ink));
 }
 
 void MainWindow::Retranslate() {
     const Strings& t = *text_;
     header_->subtitle()->setText(T(t.subtitle));
-    const wchar_t* tabs[kTabs] = {t.tabVideo, t.tabPresentation, t.tabGuide, t.tabSettings, t.tabAbout};
+    const wchar_t* tabs[kTabs] = {t.tabVideo, t.tabPresentation, t.tabEffects, t.tabGuide, t.tabSettings, t.tabAbout};
     for (int i = 0; i < kTabs; ++i) tabs_->setTabText(i, T(tabs[i]));
     tabs_->setAccessibleName("Tumon");
     sourceLabel_->setText(T(t.cameraLabel));
@@ -650,6 +851,22 @@ void MainWindow::Retranslate() {
         stepText_[i]->setText(T(t.steps[i]));
         stepText_[i]->setAccessibleName(T(step) + ": " + T(t.steps[i]));
     }
+    effectsPreviewLabel_->setText(T(t.previewLabel));
+    effectsHint_->setText(T(t.effectsHint));
+    mirror_->setText(T(t.mirror));
+    mirror_->setAccessibleDescription(T(t.effectsHint));
+    flip_->setText(T(t.flip));
+    rotateLabel_->setText(T(t.rotateLabel));
+    for (int i = 0; i < 4; ++i) rotate_[i]->setAccessibleName(Plain(t.rotateLabel) + " " + rotate_[i]->text());
+    for (int i = 0; i < 6; ++i) {
+        sliderLabel_[i]->setText(T(t.sliders[i]));
+        slider_[i]->setAccessibleName(T(t.sliders[i]));
+    }
+    lowLight_->setText(T(t.lowLight));
+    nameLabel_->setText(T(t.nameLabel));
+    name_->setAccessibleName(Plain(t.nameLabel));
+    reset_->setText(T(t.resetEffects));
+    ApplyFinishing();  // the cover's words are translated
     tipsTitle_->setText(T(t.tipsLabel));
     tips_->setText(T(t.tips));
     tips_->setAccessibleName(T(t.tipsLabel) + " " + T(t.tips));
@@ -932,6 +1149,7 @@ void MainWindow::StartSending() {
         }
     }
     feeder_.Stop();
+    ApplyFinishing();  // stays paused over a restart (another source): nothing live is shown by surprise
     const unsigned session = ++session_;
     options.kind = source.kind;
     options.camera = source.label;
@@ -970,6 +1188,8 @@ void MainWindow::StopSending() {
     SetWindowDisplayAffinity(reinterpret_cast<HWND>(winId()), WDA_NONE);
     sending_ = false;
     sendingInset_ = false;
+    paused_ = false;
+    ApplyFinishing();
     lastStatus_ = FeederStatus{};
     shownState_ = FeederState::Stopped;
     SetIcons();
@@ -990,6 +1210,7 @@ void MainWindow::OnStatus(const FeederStatus& status) {
         feeder_.Stop();
         const std::wstring message = DescribeStatus();
         sending_ = false;
+        paused_ = false;
         SetIcons();
         SayStatus(message);
         UpdatePreview();
@@ -1032,15 +1253,19 @@ void MainWindow::OnPicture(const uint8_t* yuy2, int width, int height, int strid
 // The preview is looked at only when its tab is the open one and the window can be seen.
 bool MainWindow::PreviewWanted() const {
     const int tab = tabs_->currentIndex();
-    return sending_ && settings_.showPreview && (tab == kVideoTab || tab == kPresentationTab) && isVisible() && !isMinimized();
+    return sending_ && settings_.showPreview && (tab == kVideoTab || tab == kPresentationTab || tab == kEffectsTab) && isVisible() && !isMinimized();
 }
 
-Preview* MainWindow::VisiblePreview() const { return tabs_->currentIndex() == kPresentationTab ? insetPreview_ : preview_; }
+Preview* MainWindow::VisiblePreview() const {
+    const int tab = tabs_->currentIndex();
+    return tab == kPresentationTab ? insetPreview_ : tab == kEffectsTab ? effectsPreview_ : preview_;
+}
 
 std::wstring MainWindow::PreviewCaption() const {
     const Strings& t = *text_;
     if (!settings_.showPreview) return t.previewOff;
     if (!sending_) return t.previewStopped;
+    if (lastStatus_.state == FeederState::Covered) return t.coverText;
     if (lastStatus_.state != FeederState::Streaming) return t.previewWaiting;
     wchar_t buffer[600];
     swprintf_s(buffer, t.previewShowing, lastStatus_.camera.c_str());
@@ -1059,8 +1284,9 @@ void MainWindow::UpdatePreview() {
     }
     feeder_.SetPreview(wanted);
     // Never leave an old picture up once the camera is closed.
-    for (Preview* preview : {preview_, insetPreview_}) {
-        if (!wanted || lastStatus_.state != FeederState::Streaming || preview != VisiblePreview()) preview->SetPicture(QImage());
+    const bool pictures = lastStatus_.state == (paused_ ? FeederState::Covered : FeederState::Streaming);
+    for (Preview* preview : {preview_, insetPreview_, effectsPreview_}) {
+        if (!wanted || !pictures || preview != VisiblePreview()) preview->SetPicture(QImage());
         preview->SetCaption(T(PreviewCaption()));
     }
 }
@@ -1069,6 +1295,11 @@ std::wstring MainWindow::DescribeStatus() const {
     const Strings& t = *text_;
     if (!installed_) return t.statusNotInstalled;
     const FeederStatus& s = lastStatus_;
+    // Paused is said whether or not an app is watching.
+    if (sending_ && paused_ && (s.state == FeederState::Covered || s.state == FeederState::Waiting ||
+                                s.state == FeederState::Streaming)) {
+        return t.statusPaused;
+    }
     wchar_t buffer[600];
     const bool camera = sendingKind_ == SourceKind::Camera;
     const bool network = sendingKind_ == SourceKind::Network;
@@ -1107,6 +1338,7 @@ std::wstring MainWindow::DescribeStatus() const {
             return buffer;
         case FeederState::CameraMissing: return camera ? t.statusMissing : t.statusWindowGone;
         case FeederState::AlreadyRunning: return t.statusAlreadyRunning;
+        case FeederState::Covered: return t.statusPaused;
         case FeederState::Stopped: break;
     }
     if (combo_->count() == 0) return t.statusNoCamera;
@@ -1118,6 +1350,7 @@ const wchar_t* MainWindow::StateWord() const {
     const Strings& t = *text_;
     if (!installed_) return t.stateProblem;
     if (!sending_) return t.stateStopped;
+    if (paused_) return t.statePaused;
     switch (lastStatus_.state) {
         case FeederState::Waiting: return t.stateReady;
         case FeederState::Streaming: return lastStatus_.consumers > 0 ? t.stateSending : t.statePreview;
@@ -1131,7 +1364,7 @@ void MainWindow::SayStatus(const std::wstring& message) {
     const wchar_t* word = StateWord();
     // The dot only repeats what the word next to it says.
     const char* color = word == t.stateSending                               ? "#1f9d55"
-                        : (word == t.stateReady || word == t.statePreview)   ? "#d98a0b"
+                        : (word == t.stateReady || word == t.statePreview || word == t.statePaused) ? "#d98a0b"
                         : word == t.stateProblem                             ? "#d13438"
                                                                              : "#9aa4b4";
     dot_->setStyleSheet(QString("background: %1; border-radius: 6px;").arg(color));
@@ -1141,6 +1374,9 @@ void MainWindow::SayStatus(const std::wstring& message) {
     if (tray_) tray_->setToolTip("Tumon: " + T(message));
     start_->setText(T(sending_ ? t.stop : t.start));
     start_->setEnabled(sending_ || (installed_ && combo_->count() > 0));
+    pause_->setText(T(paused_ ? t.resume : t.pause));
+    pause_->setVisible(sending_);
+    pause_->setIcon(Glyph(paused_ ? kGlyphPlay : kGlyphPause, CurrentTheme().text, CurrentTheme().text));
 }
 
 void MainWindow::ShowStatus(bool announce) {

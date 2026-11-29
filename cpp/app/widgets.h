@@ -21,6 +21,8 @@ inline constexpr char16_t kGlyphGuide = 0xE82D;
 inline constexpr char16_t kGlyphCamera = 0xE722;
 inline constexpr char16_t kGlyphMonitor = 0xE7F4;
 inline constexpr char16_t kGlyphPower = 0xE7E8;
+inline constexpr char16_t kGlyphEffects = 0xE790;
+inline constexpr char16_t kGlyphPause = 0xE769;
 
 // An icon in `normal`, and in `chosen` for the selected tab.
 QIcon Glyph(char16_t code, const QColor& normal, const QColor& chosen);

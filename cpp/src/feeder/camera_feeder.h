@@ -10,10 +10,12 @@
 
 #include <atomic>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "effects.h"
 #include "pip.h"
 
 namespace tumon {
@@ -55,6 +57,7 @@ enum class FeederState {
     CameraProblem,   // the camera could not be opened or stopped; it will be tried again
     CameraMissing,   // no camera matches the chosen name; it will be looked for again
     AlreadyRunning,  // another feeder holds this channel; this one has ended
+    Covered,         // video is paused: the cover picture is sent and the source is closed
 };
 
 struct FeederStatus {
@@ -70,6 +73,18 @@ struct FeederStatus {
     bool insetProblem = false;  // presentation mode: the small camera cannot be used, only the main picture is sent
 };
 
+// What is done to the pictures before they are sent. May be changed while sending.
+struct Finishing {
+    Effects effects;  // for camera pictures (the main camera, a network camera, the small camera), not for screens
+    std::vector<uint8_t> label;  // a name drawn at the bottom of every picture: coverage values, or empty
+    int labelWidth = 0;
+    int labelHeight = 0;
+    // While not empty, video is paused: this YUY2 picture is sent instead and no camera or screen is opened.
+    std::vector<uint8_t> cover;
+    int coverWidth = 0;
+    int coverHeight = 0;
+};
+
 class CameraFeeder {
 public:
     // Called on the feeder thread whenever the state changes, and about every two seconds while streaming.
@@ -83,6 +98,12 @@ public:
     void Start(const FeederOptions& options, Callback callback);
     void Stop();  // waits for the thread to end
     bool Running() const { return running_; }
+    // Effects, label and cover, from now on (also for a later Start).
+    void SetFinishing(const Finishing& finishing) {
+        std::lock_guard<std::mutex> hold(finishingLock_);
+        finishing_ = finishing;
+        ++finishingChange_;
+    }
     // While true, the real camera stays open (even with no program using Tumon Camera) and onPicture is called.
     void SetPreview(bool wanted) { preview_ = wanted; }
     // Moves or resizes the small picture while sending.
@@ -100,6 +121,9 @@ private:
     std::atomic<bool> preview_{false};
     std::atomic<int> insetCorner_{static_cast<int>(Corner::BottomRight)};
     std::atomic<int> insetSize_{static_cast<int>(InsetSize::Medium)};
+    std::mutex finishingLock_;
+    Finishing finishing_;
+    std::atomic<unsigned> finishingChange_{1};
 };
 
 }  // namespace tumon

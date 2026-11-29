@@ -22,10 +22,12 @@ class QButtonGroup;
 class QCheckBox;
 class QComboBox;
 class QLabel;
+class QLineEdit;
 class QMenu;
 class QPlainTextEdit;
 class QPushButton;
 class QRadioButton;
+class QSlider;
 class QStackedWidget;
 class QSystemTrayIcon;
 class QTabBar;
@@ -72,6 +74,7 @@ private:
     QWidget* BuildSourceCard();
     QWidget* BuildVideoPage();
     QWidget* BuildPresentationPage();
+    QWidget* BuildEffectsPage();
     QWidget* BuildGuidePage();
     QWidget* BuildSettingsPage();
     QWidget* BuildAboutPage();
@@ -108,6 +111,10 @@ private:
     void ShowStatus(bool announce);
     void SayStatus(const std::wstring& message);
     void Quit();
+    // Hands the effects, the name and (when paused) the cover picture to the engine.
+    void ApplyFinishing();
+    void ShowEffects();  // the controls show settings_
+    void SetPaused(bool paused);
     // `asked` by the Check now button: the result is then said even when there is nothing new.
     void CheckForUpdates(bool asked);
     void UpdateChecked(bool asked, bool ok, const Version& latest);
@@ -184,6 +191,22 @@ private:
     QLabel* aboutLabel_ = nullptr;
     QPlainTextEdit* about_ = nullptr;
     QPushButton* link_[3] = {};
+    Preview* effectsPreview_ = nullptr;
+    QLabel* effectsPreviewLabel_ = nullptr;
+    QCheckBox* mirror_ = nullptr;
+    QCheckBox* flip_ = nullptr;
+    QLabel* rotateLabel_ = nullptr;
+    QRadioButton* rotate_[4] = {};
+    QLabel* sliderLabel_[6] = {};
+    QSlider* slider_[6] = {};
+    QLabel* sliderValue_[6] = {};
+    QCheckBox* lowLight_ = nullptr;
+    QLabel* nameLabel_ = nullptr;
+    QLineEdit* name_ = nullptr;
+    QPushButton* reset_ = nullptr;
+    QLabel* effectsHint_ = nullptr;
+    QPushButton* pause_ = nullptr;
+    bool paused_ = false;  // never remembered: a restart starts unpaused and stopped
     QLabel* dot_ = nullptr;
     QLabel* stateWord_ = nullptr;
     QLabel* status_ = nullptr;

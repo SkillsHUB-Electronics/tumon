@@ -17,6 +17,7 @@ sends data anywhere.*
   screen; it is not saved or sent anywhere.
 - **Presentation mode (from 0.5.0).** If you turn it on, your camera is also on while a screen, window or network
   picture is sent or previewed, and its picture appears in a corner of what others see. It is never saved.
+- **Pause video (next version).** While paused, Tumon closes the camera or screen and sends a still picture instead.
 - **Screen and window sharing (from 0.3.0).** When you choose a screen or window and press *Start*,
   everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever
   sees your video. Sharing never starts by itself, ends when you press *Stop* or close the shared window, and window

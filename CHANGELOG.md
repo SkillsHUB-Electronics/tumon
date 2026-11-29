@@ -8,6 +8,12 @@ All notable changes to Tumon are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Effects** tab: mirror, flip, turn by 90, 180 or 270 degrees, zoom and move, brightness, contrast, warmth and
+  *Brighten dark rooms* for camera and network pictures (and the small camera of presentation mode); a name drawn on
+  the video. Changes apply while sending. Background blur and virtual backgrounds are **not** included yet.
+- **Pause video** (status bar and tray menu): others see a still picture, and the camera or screen is closed until
+  *Resume video*. New test `effects` (it also prints the time per picture: about 4 ms for 1280x720 on the build PC).
+  Tried with the local test camera; the user then reported that it works well.
 - **Update notice** (*Settings › Updates*, off by default): when Tumon opens it asks GitHub for the newest release and,
   if it is newer, offers *Download* (opens the release page), *Skip this version* or *Later*. *Check now* does the same
   on demand. Nothing is downloaded or installed by itself; pre-releases are not offered. Uses Windows' own HTTPS
