@@ -21,11 +21,15 @@ jobs:
           key: ffmpeg-${{ hashFiles('packaging/ffmpeg/**') }}
       - name: Build FFmpeg
         if: steps.ffmpeg.outputs.cache-hit != 'true'
-        # The runner image's copy of vcpkg can be older than the pinned baseline, so fetch that commit first.
+        # The runner image's copy of vcpkg can be older than the pinned baseline, and it looks versions up in the
+        # files it has checked out, so move that copy to the baseline first.
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $baseline = (Get-Content packaging/ffmpeg/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
           git -C $env:VCPKG_INSTALLATION_ROOT fetch origin $baseline
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --x-manifest-root=packaging/ffmpeg `
+          git -C $env:VCPKG_INSTALLATION_ROOT checkout --force $baseline
+          & "$env:VCPKG_INSTALLATION_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          &"$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --x-manifest-root=packaging/ffmpeg `
             --overlay-triplets=packaging/ffmpeg/triplets --triplet x64-windows-tumon `
             --x-install-root=C:\ffmpeg-tumon\installed
       - name: Configure
