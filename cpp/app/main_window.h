@@ -66,6 +66,7 @@ private:
     void Build();
     QWidget* BuildSourceCard();
     QWidget* BuildVideoPage();
+    QWidget* BuildPresentationPage();
     QWidget* BuildGuidePage();
     QWidget* BuildSettingsPage();
     QWidget* BuildAboutPage();
@@ -88,6 +89,11 @@ private:
     void OnPicture(const uint8_t* yuy2, int width, int height, int stride);
 
     bool PreviewWanted() const;
+    Preview* VisiblePreview() const;
+    void RefreshInsetCameras();
+    // Presentation mode was switched, or its camera, corner or size changed.
+    void InsetChanged(bool restart);
+    void UpdateInsetControls();
     void UpdatePreview();
     std::wstring DescribeStatus() const;
     std::wstring PreviewCaption() const;
@@ -126,6 +132,17 @@ private:
     QLabel* previewLabel_ = nullptr;
     QCheckBox* showPreview_ = nullptr;
     Preview* preview_ = nullptr;
+    Preview* insetPreview_ = nullptr;
+    QLabel* insetPreviewLabel_ = nullptr;
+    QCheckBox* insetEnable_ = nullptr;
+    QLabel* insetCameraLabel_ = nullptr;
+    QComboBox* insetCamera_ = nullptr;
+    QLabel* insetCornerLabel_ = nullptr;
+    QRadioButton* corner_[4] = {};
+    QLabel* insetSizeLabel_ = nullptr;
+    QRadioButton* size_[3] = {};
+    QLabel* insetNote_ = nullptr;
+    bool sendingInset_ = false;  // what is being sent has the camera in a corner
     QLabel* stepTitle_[4] = {};
     QLabel* stepText_[4] = {};
     QLabel* tipsTitle_ = nullptr;

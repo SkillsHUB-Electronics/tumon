@@ -28,6 +28,14 @@
   video size and bitrate in TeamTalk.
 - No sound: Tumon sends pictures only.
 
+## Presentation mode: no camera in the corner (next version)
+
+- The small picture appears only over a **screen, window or network camera** chosen in *Video source*, not over another
+  camera.
+- Tick *Show my camera in a corner* on the *Presentation* tab and check which camera is chosen there.
+- If the status says the small camera cannot be used, close other programs that use that camera and check Windows
+  Settings, Privacy, Camera.
+
 ## Network (RTSP) camera does not connect
 
 - Use the camera's own account, not the maker's cloud login. TP-Link Tapo: create it in the Tapo app under the camera's

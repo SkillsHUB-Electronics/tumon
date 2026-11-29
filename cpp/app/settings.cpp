@@ -27,6 +27,17 @@ bool ReadBool(HKEY key, const wchar_t* name, bool fallback) {
     return value != 0;
 }
 
+int ReadNumber(HKEY key, const wchar_t* name, int fallback, int largest) {
+    DWORD value = 0, size = sizeof(value);
+    if (RegGetValueW(key, nullptr, name, RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) return fallback;
+    return value <= static_cast<DWORD>(largest) ? static_cast<int>(value) : fallback;
+}
+
+void WriteNumber(HKEY key, const wchar_t* name, int value) {
+    const DWORD d = static_cast<DWORD>(value);
+    RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&d), sizeof(d));
+}
+
 void WriteString(HKEY key, const wchar_t* name, const std::wstring& value) {
     RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
                    static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
@@ -81,6 +92,10 @@ Settings LoadSettings() {
     s.theme = ReadString(key, L"Theme", s.theme);
     s.trayHintShown = ReadBool(key, L"TrayHintShown", s.trayHintShown);
     s.showPreview = ReadBool(key, L"ShowPreview", s.showPreview);
+    s.presentation = ReadBool(key, L"Presentation", s.presentation);
+    s.insetCamera = ReadString(key, L"InsetCamera", s.insetCamera);
+    s.insetCorner = ReadNumber(key, L"InsetCorner", s.insetCorner, 3);
+    s.insetSize = ReadNumber(key, L"InsetSize", s.insetSize, 2);
     RegCloseKey(key);
     return s;
 }
@@ -99,6 +114,10 @@ void SaveSettings(const Settings& s) {
     WriteString(key, L"Theme", s.theme);
     WriteBool(key, L"TrayHintShown", s.trayHintShown);
     WriteBool(key, L"ShowPreview", s.showPreview);
+    WriteBool(key, L"Presentation", s.presentation);
+    WriteString(key, L"InsetCamera", s.insetCamera);
+    WriteNumber(key, L"InsetCorner", s.insetCorner);
+    WriteNumber(key, L"InsetSize", s.insetSize);
     RegCloseKey(key);
 }
 

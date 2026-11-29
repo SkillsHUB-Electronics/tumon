@@ -90,6 +90,19 @@ struct Strings {
     const wchar_t* themeLight;
     const wchar_t* themeDark;
     const wchar_t* themeSystem;
+
+    const wchar_t* tabPresentation;
+    const wchar_t* insetEnable;
+    const wchar_t* insetCameraLabel;
+    const wchar_t* insetCornerLabel;
+    const wchar_t* corners[4];  // top left, top right, bottom left, bottom right
+    const wchar_t* insetSizeLabel;
+    const wchar_t* sizes[3];  // small, medium, large
+    const wchar_t* insetHint;
+    const wchar_t* insetNeedsScreen;
+    const wchar_t* insetShown;  // %s corner
+    const wchar_t* insetProblem;
+    const wchar_t* insetGuide;
 };
 
 inline const Strings kEnglish = {
@@ -188,6 +201,19 @@ inline const Strings kEnglish = {
     L"Light",
     L"Dark",
     L"System",
+
+    L"Presentation",
+    L"Show my ca&mera in a corner",
+    L"C&amera in the corner:",
+    L"Corner:",
+    {L"Top left", L"Top right", L"Bottom left", L"Bottom right"},
+    L"Size:",
+    {L"Small", L"Medium", L"Large"},
+    L"Choose the screen or window to present in Video source above, then press Start.",
+    L"The chosen video source is a camera, so there is no small picture. Choose a screen or window above.",
+    L" Your camera is in the %s corner.",
+    L" The small camera cannot be used, so only the main picture is sent.",
+    L"Camera",
 };
 
 inline const Strings kIndonesian = {
@@ -286,6 +312,19 @@ inline const Strings kIndonesian = {
     L"Terang",
     L"Gelap",
     L"Sistem",
+
+    L"Presentasi",
+    L"Tampilkan ka&mera saya di pojok",
+    L"K&amera di pojok:",
+    L"Pojok:",
+    {L"Kiri atas", L"Kanan atas", L"Kiri bawah", L"Kanan bawah"},
+    L"Ukuran:",
+    {L"Kecil", L"Sedang", L"Besar"},
+    L"Pilih layar atau jendela yang dipresentasikan di Sumber video di atas, lalu tekan Mulai.",
+    L"Sumber video yang dipilih adalah kamera, jadi tidak ada gambar kecil. Pilih layar atau jendela di atas.",
+    L" Kamera Anda ada di pojok %s.",
+    L" Kamera kecil tidak dapat dipakai, jadi hanya gambar utama yang dikirim.",
+    L"Kamera",
 };
 
 }  // namespace tumon

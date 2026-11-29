@@ -6,6 +6,7 @@
 //   tumon_feeder.exe --index N                      feed from camera number N of the --list output
 //   tumon_feeder.exe --screen N                     share screen number N (0 is the main screen)
 //   tumon_feeder.exe --window TITLE                 share the first window whose title contains TITLE
+//   ... --inset NAME                                with a screen, window or network source: camera NAME in the corner
 //   tumon_feeder.exe --rtsp rtsp://HOST/PATH        network camera; user and password from the environment
 //                                                   variables TUMON_RTSP_USER and TUMON_RTSP_PASSWORD
 //   options: --width W --height H --fps F           preferred picture (default 1280x720 at 30)
@@ -78,6 +79,7 @@ int wmain(int argc, wchar_t** argv) {
         else if (a == L"--screen") screen = _wtoi(next());
         else if (a == L"--window") windowTitle = next();
         else if (a == L"--rtsp") address = next();
+        else if (a == L"--inset") options.insetCamera = next();
         else if (a == L"--width") options.width = static_cast<UINT32>(_wtoi(next()));
         else if (a == L"--height") options.height = static_cast<UINT32>(_wtoi(next()));
         else if (a == L"--fps") options.fps = static_cast<UINT32>(_wtoi(next()));

@@ -5,6 +5,7 @@
 #include <QPainterPath>
 #include <QVBoxLayout>
 
+#include "../src/feeder/pip.h"
 #include "theme.h"
 
 namespace tumon::ui {
@@ -89,6 +90,14 @@ void Preview::SetCaption(const QString& caption) {
     update();
 }
 
+void Preview::SetGuide(bool show, const QString& label, int corner, int size) {
+    guide_ = show;
+    guideLabel_ = label;
+    guideCorner_ = corner;
+    guideSize_ = size;
+    update();
+}
+
 void Preview::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
@@ -114,7 +123,9 @@ void Preview::paintEvent(QPaintEvent*) {
     }
     const QRectF space(16, 0, width() - 32, height());
     const QSizeF text = QFontMetricsF(font()).boundingRect(space, Qt::TextWordWrap | Qt::AlignHCenter, caption_).size();
-    const QRectF pill((width() - text.width()) / 2 - 16, contrast ? (height() - text.height()) / 2 - 7 : height() - text.height() - 22,
+    // Under the artwork, or above it when the mark for the small camera is at the bottom.
+    const qreal under = guide_ && guideCorner_ >= static_cast<int>(Corner::BottomLeft) ? 10 : height() - text.height() - 22;
+    const QRectF pill((width() - text.width()) / 2 - 16, contrast ? (height() - text.height()) / 2 - 7 : under,
                       text.width() + 32, text.height() + 14);
     if (!contrast) {
         p.setPen(CurrentTheme().border);
@@ -123,6 +134,19 @@ void Preview::paintEvent(QPaintEvent*) {
     }
     p.setPen(palette().color(QPalette::Text));
     p.drawText(pill, Qt::AlignCenter | Qt::TextWordWrap, caption_);
+
+    if (!guide_) return;
+    // The 16:9 picture that will be sent, centred in the area, and the camera's place in it (a 16:9 camera assumed).
+    QSizeF sent = QSizeF(16, 9).scaled(this->size(), Qt::KeepAspectRatio);
+    const QPointF origin((width() - sent.width()) / 2, (height() - sent.height()) / 2);
+    const InsetRect r = PlaceInset(1280, 720, 1280, 720, static_cast<Corner>(guideCorner_), static_cast<InsetSize>(guideSize_));
+    const qreal scale = sent.width() / 1280;
+    const QRectF box(origin.x() + r.x * scale, origin.y() + r.y * scale, r.width * scale, r.height * scale);
+    p.setPen(QPen(Qt::white, 3));
+    p.setBrush(QColor(0x15, 0x65, 0xD0, 220));
+    p.drawRect(box);
+    p.setPen(Qt::white);
+    p.drawText(box, Qt::AlignCenter, guideLabel_);
 }
 
 }  // namespace tumon::ui

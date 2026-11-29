@@ -29,6 +29,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "../src/feeder/pip.h"
 #include "../src/feeder/rtsp_source.h"
 #include "../src/feeder/rtsp_url.h"
 #include "../src/feeder/screen_capture.h"
@@ -41,8 +42,10 @@ namespace tumon::ui {
 
 namespace {
 
-constexpr int kSettingsTab = 2;
-constexpr int kTabs = 4;
+constexpr int kVideoTab = 0;
+constexpr int kPresentationTab = 1;
+constexpr int kSettingsTab = 3;
+constexpr int kTabs = 5;
 const char* kRepository = "https://github.com/SkillsHUB-Electronics/tumon";
 
 // strings.h marks shortcuts with "&" and breaks lines with "\r\n"; Qt understands the first and wants "\n".
@@ -134,6 +137,7 @@ void MainWindow::Build() {
 
     pages_ = new QStackedWidget;
     pages_->addWidget(BuildVideoPage());
+    pages_->addWidget(BuildPresentationPage());
     pages_->addWidget(BuildGuidePage());
     pages_->addWidget(BuildSettingsPage());
     pages_->addWidget(BuildAboutPage());
@@ -233,6 +237,120 @@ QWidget* MainWindow::BuildVideoPage() {
         UpdatePreview();
     });
     return card;
+}
+
+// A camera in a corner of a screen, window or network picture, as meeting programs show a presenter.
+QWidget* MainWindow::BuildPresentationPage() {
+    auto* card = Card();
+    auto* layout = new QHBoxLayout(card);
+    layout->setSpacing(16);
+
+    auto* left = new QVBoxLayout;
+    insetPreviewLabel_ = Heading();
+    left->addWidget(insetPreviewLabel_);
+    left->addWidget(insetPreview_ = new Preview, 1);
+    layout->addLayout(left, 3);
+
+    auto* right = new QVBoxLayout;
+    right->setSpacing(6);
+    insetEnable_ = new QCheckBox;
+    insetEnable_->setChecked(settings_.presentation);
+    insetCameraLabel_ = new QLabel;
+    insetCamera_ = new QComboBox;
+    insetCamera_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    insetCamera_->setMinimumContentsLength(14);
+    insetCameraLabel_->setBuddy(insetCamera_);
+    right->addWidget(insetEnable_);
+    right->addWidget(insetCameraLabel_);
+    right->addWidget(insetCamera_);
+
+    insetCornerLabel_ = Heading();
+    right->addSpacing(6);
+    right->addWidget(insetCornerLabel_);
+    auto* corners = new QGridLayout;  // laid out like the corners themselves
+    auto* cornerGroup = new QButtonGroup(this);
+    for (int i = 0; i < 4; ++i) {
+        corner_[i] = new QRadioButton;
+        corner_[i]->setObjectName("segment");
+        cornerGroup->addButton(corner_[i], i);
+        corners->addWidget(corner_[i], i / 2, i % 2);
+    }
+    corner_[settings_.insetCorner]->setChecked(true);
+    right->addLayout(corners);
+
+    insetSizeLabel_ = Heading();
+    right->addSpacing(6);
+    right->addWidget(insetSizeLabel_);
+    auto* sizes = new QHBoxLayout;
+    auto* sizeGroup = new QButtonGroup(this);
+    for (int i = 0; i < 3; ++i) {
+        size_[i] = new QRadioButton;
+        size_[i]->setObjectName("segment");
+        sizeGroup->addButton(size_[i], i);
+        sizes->addWidget(size_[i]);
+    }
+    size_[settings_.insetSize]->setChecked(true);
+    right->addLayout(sizes);
+
+    insetNote_ = Readable();
+    right->addSpacing(6);
+    right->addWidget(insetNote_);
+    right->addStretch(1);
+    layout->addLayout(right, 2);
+
+    connect(insetEnable_, &QCheckBox::toggled, this, [this](bool on) {
+        settings_.presentation = on;
+        SaveSettings(settings_);
+        InsetChanged(true);
+    });
+    connect(insetCamera_, &QComboBox::currentIndexChanged, this, [this] {
+        settings_.insetCamera = insetCamera_->currentText().toStdWString();
+        SaveSettings(settings_);
+        InsetChanged(true);
+    });
+    connect(cornerGroup, &QButtonGroup::idClicked, this, [this](int id) {
+        settings_.insetCorner = id;
+        SaveSettings(settings_);
+        InsetChanged(false);
+    });
+    connect(sizeGroup, &QButtonGroup::idClicked, this, [this](int id) {
+        settings_.insetSize = id;
+        SaveSettings(settings_);
+        InsetChanged(false);
+    });
+    return card;
+}
+
+void MainWindow::RefreshInsetCameras() {
+    const QSignalBlocker quiet(insetCamera_);
+    insetCamera_->clear();
+    for (const std::wstring& name : ListSourceCameras()) insetCamera_->addItem(QString::fromStdWString(name));
+    const std::wstring& wanted = settings_.insetCamera.empty() ? settings_.camera : settings_.insetCamera;
+    const int index = insetCamera_->findText(QString::fromStdWString(wanted));
+    insetCamera_->setCurrentIndex(index >= 0 ? index : (insetCamera_->count() ? 0 : -1));
+}
+
+void MainWindow::InsetChanged(bool restart) {
+    feeder_.SetInsetLayout(static_cast<Corner>(settings_.insetCorner), static_cast<InsetSize>(settings_.insetSize));
+    // Adding, removing or changing the camera starts the same source again. Moving it does not.
+    if (restart && sending_ && sendingKind_ != SourceKind::Camera) {
+        StartSending();
+    } else if (sending_) {
+        ShowStatus(false);
+    }
+    UpdateInsetControls();
+    UpdatePreview();
+}
+
+void MainWindow::UpdateInsetControls() {
+    const bool on = settings_.presentation;
+    insetCamera_->setEnabled(on);
+    for (QRadioButton* button : corner_) button->setEnabled(on);
+    for (QRadioButton* button : size_) button->setEnabled(on);
+    const bool cameraSource = SelectedSource() && SelectedSource()->kind == SourceKind::Camera;
+    insetNote_->setText(T(on && cameraSource ? text_->insetNeedsScreen : text_->insetHint));
+    insetNote_->setAccessibleName(insetNote_->text());
+    insetPreview_->SetGuide(on && !cameraSource && !sending_, Plain(text_->insetGuide), settings_.insetCorner, settings_.insetSize);
 }
 
 QWidget* MainWindow::BuildGuidePage() {
@@ -421,7 +539,7 @@ void MainWindow::SetIcons() {
     const QColor ink = contrast ? palette().color(QPalette::ButtonText) : theme.text;
     const QColor accent = contrast ? ink : theme.accentText;
     const QColor white = contrast ? palette().color(QPalette::HighlightedText) : QColor(Qt::white);
-    const char16_t glyphs[kTabs] = {kGlyphVideo, kGlyphGuide, kGlyphSettings, kGlyphInfo};
+    const char16_t glyphs[kTabs] = {kGlyphVideo, kGlyphMonitor, kGlyphGuide, kGlyphSettings, kGlyphInfo};
     for (int i = 0; i < kTabs; ++i) tabs_->setTabIcon(i, Glyph(glyphs[i], ink, white));
     cameraIcon_->setPixmap(Glyph(kGlyphCamera, accent, accent).pixmap(44, 44));
     previewIcon_->setPixmap(Glyph(kGlyphMonitor, accent, accent).pixmap(20, 20));
@@ -434,7 +552,7 @@ void MainWindow::SetIcons() {
 void MainWindow::Retranslate() {
     const Strings& t = *text_;
     header_->subtitle()->setText(T(t.subtitle));
-    const wchar_t* tabs[kTabs] = {t.tabVideo, t.tabGuide, t.tabSettings, t.tabAbout};
+    const wchar_t* tabs[kTabs] = {t.tabVideo, t.tabPresentation, t.tabGuide, t.tabSettings, t.tabAbout};
     for (int i = 0; i < kTabs; ++i) tabs_->setTabText(i, T(tabs[i]));
     tabs_->setAccessibleName("Tumon");
     sourceLabel_->setText(T(t.cameraLabel));
@@ -443,6 +561,21 @@ void MainWindow::Retranslate() {
     network_->setText(T(t.networkButton));
     previewLabel_->setText(T(t.previewLabel));
     showPreview_->setText(T(t.showPreview));
+    insetPreviewLabel_->setText(T(t.previewLabel));
+    insetEnable_->setText(T(t.insetEnable));
+    insetCameraLabel_->setText(T(t.insetCameraLabel));
+    insetCamera_->setAccessibleName(Plain(t.insetCameraLabel));
+    insetCornerLabel_->setText(T(t.insetCornerLabel));
+    for (int i = 0; i < 4; ++i) {
+        corner_[i]->setText(T(t.corners[i]));
+        corner_[i]->setAccessibleName(Plain(t.insetCornerLabel) + " " + Plain(t.corners[i]));
+    }
+    insetSizeLabel_->setText(T(t.insetSizeLabel));
+    for (int i = 0; i < 3; ++i) {
+        size_[i]->setText(T(t.sizes[i]));
+        size_[i]->setAccessibleName(Plain(t.insetSizeLabel) + " " + Plain(t.sizes[i]));
+    }
+    UpdateInsetControls();
     for (int i = 0; i < 4; ++i) {
         wchar_t step[40];
         swprintf_s(step, t.stepLabel, i + 1);
@@ -545,6 +678,8 @@ void MainWindow::RefreshSources() {
         combo_->setCurrentIndex(selected);
     }
     sources_ = std::move(sources);
+    RefreshInsetCameras();
+    UpdateInsetControls();
     network_->setVisible(RtspSource::Supported());
     network_->setEnabled(SelectedSource() && SelectedSource()->kind == SourceKind::Network);
     SetIcons();
@@ -554,6 +689,7 @@ void MainWindow::RefreshSources() {
 // The user chose another source, in the window or in the tray menu.
 void MainWindow::SourceChosen() {
     network_->setEnabled(SelectedSource() && SelectedSource()->kind == SourceKind::Network);
+    UpdateInsetControls();
     SetIcons();
     if (!SelectedSource()) return;
     const Source source = *SelectedSource();
@@ -650,6 +786,10 @@ void MainWindow::StartSending() {
     options.monitor = source.monitor;
     options.window = source.window;
     sendingKind_ = source.kind;
+    sendingInset_ = settings_.presentation && source.kind != SourceKind::Camera && insetCamera_->currentIndex() >= 0;
+    if (sendingInset_) options.insetCamera = insetCamera_->currentText().toStdWString();
+    options.insetCorner = static_cast<Corner>(settings_.insetCorner);
+    options.insetSize = static_cast<InsetSize>(settings_.insetSize);
     // While a whole screen is shared, leave Tumon's own window out of the picture (it would show itself endlessly).
     SetWindowDisplayAffinity(reinterpret_cast<HWND>(winId()),
                              source.kind == SourceKind::Screen ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
@@ -667,6 +807,7 @@ void MainWindow::StartSending() {
         }, Qt::QueuedConnection);
     });
     SetIcons();
+    UpdateInsetControls();
     ShowStatus(true);
     UpdatePreview();
 }
@@ -676,9 +817,11 @@ void MainWindow::StopSending() {
     feeder_.Stop();
     SetWindowDisplayAffinity(reinterpret_cast<HWND>(winId()), WDA_NONE);
     sending_ = false;
+    sendingInset_ = false;
     lastStatus_ = FeederStatus{};
     shownState_ = FeederState::Stopped;
     SetIcons();
+    UpdateInsetControls();
     ShowStatus(true);
     UpdatePreview();
 }
@@ -687,6 +830,7 @@ void MainWindow::OnStatus(const FeederStatus& status) {
     if (!sending_) return;
     // Announce when the state changes, and when the first app starts or the last one stops using the camera.
     const bool changed = status.state != shownState_ || status.minimized != lastStatus_.minimized ||
+                         status.insetProblem != lastStatus_.insetProblem ||
                          (status.consumers > 0) != (lastStatus_.consumers > 0);
     lastStatus_ = status;
     shownState_ = status.state;
@@ -727,7 +871,7 @@ void MainWindow::OnPicture(const uint8_t* yuy2, int width, int height, int strid
             std::lock_guard<std::mutex> hold(pictureLock_);
             picturePending_ = false;
         }
-        if (ok && session == session_ && PreviewWanted()) preview_->SetPicture(image);
+        if (ok && session == session_ && PreviewWanted()) VisiblePreview()->SetPicture(image);
     }, Qt::QueuedConnection);
 }
 
@@ -735,8 +879,11 @@ void MainWindow::OnPicture(const uint8_t* yuy2, int width, int height, int strid
 
 // The preview is looked at only when its tab is the open one and the window can be seen.
 bool MainWindow::PreviewWanted() const {
-    return sending_ && settings_.showPreview && tabs_->currentIndex() == 0 && isVisible() && !isMinimized();
+    const int tab = tabs_->currentIndex();
+    return sending_ && settings_.showPreview && (tab == kVideoTab || tab == kPresentationTab) && isVisible() && !isMinimized();
 }
+
+Preview* MainWindow::VisiblePreview() const { return tabs_->currentIndex() == kPresentationTab ? insetPreview_ : preview_; }
 
 std::wstring MainWindow::PreviewCaption() const {
     const Strings& t = *text_;
@@ -752,15 +899,18 @@ std::wstring MainWindow::PreviewCaption() const {
 void MainWindow::UpdatePreview() {
     const bool wanted = PreviewWanted();
     {
-        const qreal ratio = preview_->devicePixelRatioF();
+        const Preview* shown = VisiblePreview();
+        const qreal ratio = shown->devicePixelRatioF();
         std::lock_guard<std::mutex> hold(pictureLock_);
-        pictureWidth_ = wanted ? qRound(preview_->width() * ratio) : 0;
-        pictureHeight_ = wanted ? qRound(preview_->height() * ratio) : 0;
+        pictureWidth_ = wanted ? qRound(shown->width() * ratio) : 0;
+        pictureHeight_ = wanted ? qRound(shown->height() * ratio) : 0;
     }
     feeder_.SetPreview(wanted);
     // Never leave an old picture up once the camera is closed.
-    if (!wanted || lastStatus_.state != FeederState::Streaming) preview_->SetPicture(QImage());
-    preview_->SetCaption(T(PreviewCaption()));
+    for (Preview* preview : {preview_, insetPreview_}) {
+        if (!wanted || lastStatus_.state != FeederState::Streaming || preview != VisiblePreview()) preview->SetPicture(QImage());
+        preview->SetCaption(T(PreviewCaption()));
+    }
 }
 
 std::wstring MainWindow::DescribeStatus() const {
@@ -777,9 +927,19 @@ std::wstring MainWindow::DescribeStatus() const {
             return camera || network ? t.statusWaiting : t.statusWaitingScreen;
         case FeederState::Streaming: {
             if (s.minimized) return t.statusMinimized;
+            std::wstring corner;
+            if (sendingInset_) {
+                if (s.insetProblem) {
+                    corner = t.insetProblem;
+                } else {
+                    wchar_t shown[200];
+                    swprintf_s(shown, t.insetShown, Plain(t.corners[settings_.insetCorner]).toLower().toStdWString().c_str());
+                    corner = shown;
+                }
+            }
             if (s.consumers <= 0) {  // on only for the preview
                 swprintf_s(buffer, t.statusPreviewOnly, s.camera.c_str(), s.width, s.height);
-                return buffer;
+                return buffer + corner;
             }
             swprintf_s(buffer, t.statusStreaming, s.camera.c_str(), s.width, s.height);
             std::wstring out = buffer;
@@ -787,7 +947,7 @@ std::wstring MainWindow::DescribeStatus() const {
                 swprintf_s(buffer, t.statusRate, s.picturesPerSecond);
                 out += buffer;
             }
-            return out;
+            return out + corner;
         }
         case FeederState::CameraProblem:
             if (network) return t.statusNetworkProblem;

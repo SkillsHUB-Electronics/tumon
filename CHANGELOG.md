@@ -7,6 +7,14 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Presentation mode** (new *Presentation* tab): while sending a screen, a window or a network camera, your camera can
+  be drawn into a corner, as meeting programs show a presenter. Choose the camera, one of four corners and one of three
+  sizes; the corner and size can be changed while sending. The small camera is read on its own thread and is on only
+  while the main source is; if it cannot be used, only the main picture is sent and the status says so.
+  `tumon_feeder` has `--inset NAME`. New unit test `pip` (places, frame, averaging). The user reported that the camera
+  shows correctly in the corner; **not yet confirmed in TeamTalk.**
+
 ### Verified
 - `v0.4.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge commit,
   with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the local files.

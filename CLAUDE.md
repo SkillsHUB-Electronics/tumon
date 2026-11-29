@@ -42,7 +42,7 @@ Key facts that are easy to miss:
   to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.4.0
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
-  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the seven CTest tests. Built: camera source DLL, tools, app,
+  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (eight with `pip`). Built: camera source DLL, tools, app,
   installer. The app has a preview: it holds the camera
   open only while Start is on, the window is visible, its *Video* tab is open (from 0.4.0) and *Show preview* is ticked.
   The window (maintainer's sketch): header, tab row (Video, Guide, Settings, About), source card,
@@ -55,6 +55,9 @@ Key facts that are easy to miss:
   `packaging/ffmpeg`, built to `%USERPROFILE%\deps\tumon-ffmpeg`, set `TUMON_FFMPEG_DIR`; releases must attach FFmpeg's
   source). Tested only with `tools/rtsp_test_server.py`, not yet with the maintainer's Tapo camera. Other programs and AI will later **control** Tumon (like `tapisctl`),
   not send pictures (maintainer's decision, 2026-11-29).
+- **Presentation mode (not yet released):** its own tab; over a screen, window or network source a second camera is
+  drawn into a corner (`cpp/src/feeder/pip.*`, read on its own thread, on only while the main source is, never keeps an
+  old picture). The maintainer confirmed the corner picture with a real camera; TeamTalk and CPU use are not checked.
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
   `assets/idle`, prepared by `tools/make_idle.py` (the spinner position constants there and in `idle_screen.cpp` must
   match). Colour bars are only the fallback if the artwork cannot be loaded.

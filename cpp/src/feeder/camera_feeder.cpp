@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cwctype>
+#include <mutex>
 
 #include "../channel/frame_channel.h"
 #include "rtsp_source.h"
@@ -219,9 +220,9 @@ HRESULT OpenCamera(const FeederOptions& options, Camera* camera, bool* missing) 
     return S_OK;
 }
 
-// Reads one picture, publishes it (if some program has the channel open) and shows it to `preview` (if given).
-HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent,
-             const std::function<void(const uint8_t*, int, int, int)>* preview) {
+// Reads one picture and hands it to `use` (YUY2: data, width, height, stride).
+template <typename Use>
+HRESULT ReadPicture(Camera* camera, Use&& use) {
     DWORD flags = 0;
     LONGLONG timestamp = 0;
     ComPtr<IMFSample> sample;
@@ -246,25 +247,116 @@ HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent,
         BYTE* scanline0 = nullptr;
         LONG pitch = 0;
         if (SUCCEEDED(buffer2d->Lock2D(&scanline0, &pitch))) {
-            if (pitch > 0) {
-                if (channel->IsOpen() && channel->Write(scanline0, w, h, pitch)) ++*sent;
-                if (preview) (*preview)(scanline0, w, h, pitch);
-            }
+            if (pitch > 0) use(scanline0, w, h, static_cast<int>(pitch));
             buffer2d->Unlock2D();
         }
     } else {
         BYTE* data = nullptr;
         DWORD length = 0;
         if (SUCCEEDED(buffer->Lock(&data, nullptr, &length))) {
-            if (length >= static_cast<DWORD>(w) * h * 2) {
-                if (channel->IsOpen() && channel->Write(data, w, h, w * 2)) ++*sent;
-                if (preview) (*preview)(data, w, h, w * 2);
-            }
+            if (length >= static_cast<DWORD>(w) * h * 2) use(data, w, h, w * 2);
             buffer->Unlock();
         }
     }
     return S_OK;
 }
+
+// Reads one picture, publishes it (if some program has the channel open) and shows it to `preview` (if given).
+HRESULT Pump(Camera* camera, FrameChannelClient* channel, uint64_t* sent,
+             const std::function<void(const uint8_t*, int, int, int)>* preview) {
+    return ReadPicture(camera, [&](const uint8_t* data, int w, int h, int stride) {
+        if (channel->IsOpen() && channel->Write(data, w, h, stride)) ++*sent;
+        if (preview) (*preview)(data, w, h, stride);
+    });
+}
+
+// Presentation mode's small camera. It is read on its own thread, because waiting for its next picture would slow the
+// main picture down; the newest picture is kept for drawing.
+class InsetCamera {
+public:
+    ~InsetCamera() { Stop(); }
+
+    bool Running() const { return thread_.joinable(); }
+    bool Problem() const { return problem_; }
+
+    void Start(const std::wstring& name) {
+        Stop();
+        stop_ = false;
+        problem_ = false;
+        thread_ = std::thread(&InsetCamera::Run, this, name);
+    }
+
+    void Stop() {
+        stop_ = true;
+        if (thread_.joinable()) thread_.join();
+        std::lock_guard<std::mutex> hold(lock_);
+        picture_.clear();
+    }
+
+    // Draws the newest picture, if there is one, into `main`.
+    void DrawInto(uint8_t* main, int width, int height, Corner corner, InsetSize size) {
+        std::lock_guard<std::mutex> hold(lock_);
+        if (picture_.empty()) return;
+        DrawInset(main, width, height, width * 2, picture_.data(), width_, height_, width_ * 2, corner, size);
+    }
+
+private:
+    void Run(std::wstring name) {
+        if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+            problem_ = true;
+            return;
+        }
+        FeederOptions want;
+        want.camera = name;
+        want.width = 640;  // it is shown small
+        want.height = 480;
+        Camera camera;
+        while (!stop_) {
+            if (!camera.IsOpen()) {
+                bool missing = false;
+                if (FAILED(OpenCamera(want, &camera, &missing))) {
+                    Fail();
+                    continue;
+                }
+            }
+            const HRESULT hr = ReadPicture(&camera, [&](const uint8_t* data, int w, int h, int stride) {
+                std::lock_guard<std::mutex> hold(lock_);
+                picture_.resize(static_cast<size_t>(w) * h * 2);
+                for (int y = 0; y < h; ++y) {
+                    memcpy(picture_.data() + static_cast<size_t>(y) * w * 2, data + static_cast<size_t>(y) * stride,
+                           static_cast<size_t>(w) * 2);
+                }
+                width_ = w;
+                height_ = h;
+                problem_ = false;
+            });
+            if (FAILED(hr)) {
+                camera.Close();
+                Fail();
+            }
+        }
+        camera.Close();
+        CoUninitialize();
+    }
+
+    // Never leave an old picture of the person in the corner. Try again in a second.
+    void Fail() {
+        problem_ = true;
+        {
+            std::lock_guard<std::mutex> hold(lock_);
+            picture_.clear();
+        }
+        for (int waited = 0; waited < 1000 && !stop_; waited += 50) Sleep(50);
+    }
+
+    std::thread thread_;
+    std::atomic<bool> stop_{false};
+    std::atomic<bool> problem_{false};
+    std::mutex lock_;
+    std::vector<uint8_t> picture_;
+    int width_ = 0;
+    int height_ = 0;
+};
 
 }  // namespace
 
@@ -285,6 +377,7 @@ bool IsTumonCameraInstalled() {
 
 void CameraFeeder::Start(const FeederOptions& options, Callback callback) {
     Stop();
+    SetInsetLayout(options.insetCorner, options.insetSize);
     stop_ = false;
     running_ = true;
     thread_ = std::thread(&CameraFeeder::Run, this, options, std::move(callback));
@@ -349,8 +442,14 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
         return windowClosed;
     };
     const bool isCamera = options.kind == SourceKind::Camera;
+    // Presentation mode: only over a screen, window or network picture.
+    InsetCamera inset;
+    const bool useInset = !isCamera && !options.insetCamera.empty();
+    std::vector<uint8_t> composed;
     auto sourceOpen = [&]() { return isCamera ? camera.IsOpen() : isNetwork ? network.IsOpen() : capture.IsOpen(); };
     auto closeSource = [&]() {
+        inset.Stop();  // the small camera is on only while the main source is
+        status.insetProblem = false;
         camera.Close();
         capture.Close();
         network.Close();
@@ -442,15 +541,27 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             bool changed = false;
             hr = isNetwork ? network.Update(&changed) : capture.Update(&changed);
             const std::vector<uint8_t>& picture = isNetwork ? network.Picture() : capture.Picture();
+            if (useInset && SUCCEEDED(hr) && !inset.Running()) inset.Start(options.insetCamera);
             if (isNetwork && SUCCEEDED(hr) && !picture.empty() && !announced) {
                 announced = true;
                 enter(FeederState::Streaming);
             }
             if (SUCCEEDED(hr) && !picture.empty()) {
-                if (channel.IsOpen() && channel.Write(picture.data(), ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2)) {
+                const uint8_t* out = picture.data();
+                if (useInset) {
+                    composed = picture;  // the source keeps its own picture unchanged for the next round
+                    inset.DrawInto(composed.data(), ScreenCapture::kWidth, ScreenCapture::kHeight,
+                                   static_cast<Corner>(insetCorner_.load()), static_cast<InsetSize>(insetSize_.load()));
+                    out = composed.data();
+                }
+                if (channel.IsOpen() && channel.Write(out, ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2)) {
                     ++status.sent;
                 }
-                if (preview) options.onPicture(picture.data(), ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2);
+                if (preview) options.onPicture(out, ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2);
+            }
+            if (useInset && SUCCEEDED(hr) && inset.Problem() != status.insetProblem) {
+                status.insetProblem = !status.insetProblem;
+                if (!isNetwork || announced) report(FeederState::Streaming);
             }
             pacer.Wait();
             if (SUCCEEDED(hr) && capture.Minimized() != status.minimized) {
