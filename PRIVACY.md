@@ -1,6 +1,6 @@
 # Privacy
 
-*For Tumon 0.5.0, which sends nothing off the PC by itself (it can connect to a network camera you set up, below). This page is updated before any version that
+*For Tumon 0.5.1, which sends nothing off the PC by itself (it can connect to a network camera you set up, below). This page is updated before any version that
 sends data anywhere.*
 
 - **Video is processed on your PC.** Frames from your cameras are passed from the Tumon app to the virtual
