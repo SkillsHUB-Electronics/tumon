@@ -84,6 +84,25 @@ int main() {
         Check(value > 100 && value < 150, "averaged to grey");
     }
 
+    // Only the person: where alpha is 0 the main picture stays, with no frame.
+    {
+        auto main = Solid(W, H, 50, 128, 128);
+        std::vector<uint8_t> alpha(640 * 480, 0);
+        for (int y = 0; y < 480; ++y)
+            for (int x = 0; x < 320; ++x) alpha[static_cast<size_t>(y) * 640 + x] = 255;  // the left half is the person
+        Check(tumon::DrawCutout(main.data(), W, H, W * 2, camera.data(), alpha.data(), 640, 480, 1280, Corner::BottomRight,
+                                InsetSize::Medium),
+              "cutout draws");
+        const auto r = tumon::PlaceInset(W, H, 640, 480, Corner::BottomRight, InsetSize::Medium);
+        Check(Luma(main, W, r.x + r.width / 4, H - 1) == 200, "the person, standing on the lower edge");
+        Check(Luma(main, W, r.x + r.width * 3 / 4, H - 20) == 50, "the camera's background is gone");
+        Check(Luma(main, W, r.x - 1, H - 20) == 50 && Luma(main, W, r.x + r.width / 4, H - r.height - 2) == 50, "no frame");
+        auto top = Solid(W, H, 50, 128, 128);
+        tumon::DrawCutout(top.data(), W, H, W * 2, camera.data(), alpha.data(), 640, 480, 1280, Corner::TopLeft, InsetSize::Medium);
+        const auto t = tumon::PlaceInset(W, H, 640, 480, Corner::TopLeft, InsetSize::Medium);
+        Check(Luma(top, W, t.x + 10, t.y + 10) == 200 && Luma(top, W, t.x + 10, 1) == 50, "in a top corner, with its margin");
+    }
+
     // Bad arguments change nothing.
     {
         auto main = Solid(W, H, 50, 128, 128);

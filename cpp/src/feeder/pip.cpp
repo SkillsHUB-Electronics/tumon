@@ -87,4 +87,54 @@ bool DrawInset(uint8_t* main, int width, int height, int stride, const uint8_t* 
     return true;
 }
 
+bool DrawCutout(uint8_t* main, int width, int height, int stride, const uint8_t* camera, const uint8_t* alpha,
+                int cameraWidth, int cameraHeight, int cameraStride, Corner corner, InsetSize size) {
+    if (!main || !camera || !alpha || (width & 1) || (cameraWidth & 1) || stride < width * 2 || cameraStride < cameraWidth * 2) {
+        return false;
+    }
+    InsetRect r = PlaceInset(width, height, cameraWidth, cameraHeight, corner, size);
+    if (r.width <= 0) return false;
+    if (corner == Corner::BottomLeft || corner == Corner::BottomRight) r.y = height - r.height;
+
+    auto begin = [](int index, int from, int to) { return static_cast<int>(static_cast<int64_t>(index) * from / to); };
+    for (int y = 0; y < r.height; ++y) {
+        const int top = begin(y, cameraHeight, r.height);
+        const int bottom = std::max(top + 1, begin(y + 1, cameraHeight, r.height));
+        uint8_t* out = main + static_cast<size_t>(r.y + y) * stride + static_cast<size_t>(r.x) * 2;
+        for (int x = 0; x < r.width; x += 2) {
+            const int left = begin(x, cameraWidth, r.width);
+            const int right = std::max(left + 2, begin(x + 2, cameraWidth, r.width));
+            const int middle = std::max(left + 1, begin(x + 1, cameraWidth, r.width));
+            // averages over the camera pixels each destination pixel covers, and of how much of them is the person
+            unsigned y0 = 0, a0 = 0, n0 = 0, y1 = 0, a1 = 0, n1 = 0, u = 0, v = 0, nc = 0;
+            for (int sy = top; sy < bottom; ++sy) {
+                const uint8_t* row = camera + static_cast<size_t>(sy) * cameraStride;
+                const uint8_t* cover = alpha + static_cast<size_t>(sy) * cameraWidth;
+                for (int sx = left; sx < middle && sx < cameraWidth; ++sx, ++n0) {
+                    y0 += row[sx * 2];
+                    a0 += cover[sx];
+                }
+                for (int sx = middle; sx < right && sx < cameraWidth; ++sx, ++n1) {
+                    y1 += row[sx * 2];
+                    a1 += cover[sx];
+                }
+                for (int pair = left & ~1; pair < right && pair < cameraWidth; pair += 2, ++nc) {
+                    u += row[pair * 2 + 1];
+                    v += row[pair * 2 + 3];
+                }
+            }
+            if (!n0 || !nc) continue;
+            const unsigned first = a0 / n0, second = n1 ? a1 / n1 : first, both = (first + second) / 2;
+            auto mix = [](unsigned person, unsigned behind, unsigned amount) {
+                return static_cast<uint8_t>((person * amount + behind * (255 - amount) + 127) / 255);
+            };
+            out[x * 2 + 0] = mix(y0 / n0, out[x * 2 + 0], first);
+            out[x * 2 + 2] = mix(n1 ? y1 / n1 : y0 / n0, out[x * 2 + 2], second);
+            out[x * 2 + 1] = mix(u / nc, out[x * 2 + 1], both);
+            out[x * 2 + 3] = mix(v / nc, out[x * 2 + 3], both);
+        }
+    }
+    return true;
+}
+
 }  // namespace tumon

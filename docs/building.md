@@ -59,6 +59,8 @@ run `python tools/rtsp_test_server.py` and then
 & "$env:USERPROFILE\build\tumon\Release\tumon_selftest.exe" "$env:USERPROFILE\build\tumon\Release\tumon_source.dll"
 ```
 
+Background effects need `-DTUMON_AI_DIR=<folder>`, filled by `packaging/ai/get-ai.ps1` (a 184 MB download).
+
 or both through CTest: `ctest --test-dir "$env:USERPROFILE\build\tumon" -C Release --output-on-failure`.
 `tumon_selftest` loads the DLL directly, so it needs neither registration nor administrator rights. Neither test
 needs a camera or TeamTalk; testing in TeamTalk is manual (see [tools/test-camera](../tools/test-camera/README.md)).

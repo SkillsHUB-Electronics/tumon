@@ -71,11 +71,21 @@ struct FeederStatus {
     uint64_t sent = 0;
     bool minimized = false;  // the captured window is minimized: the picture does not change
     bool insetProblem = false;  // presentation mode: the small camera cannot be used, only the main picture is sent
+    // A background effect is chosen but the person cannot be found: the whole camera picture is blurred instead.
+    bool backgroundProblem = false;
 };
+
+// What is put behind the person in camera pictures. Picture: Finishing::background (a colour is a picture too).
+enum class BackgroundMode { None, SlightBlur, StrongBlur, Picture };
 
 // What is done to the pictures before they are sent. May be changed while sending.
 struct Finishing {
     Effects effects;  // for camera pictures (the main camera, a network camera, the small camera), not for screens
+    BackgroundMode backgroundMode = BackgroundMode::None;  // camera pictures, including the small one
+    bool insetCutout = false;  // presentation mode: only the person from the small camera, without its box
+    std::vector<uint8_t> background;                       // YUY2, for BackgroundMode::Picture
+    int backgroundWidth = 0;
+    int backgroundHeight = 0;
     std::vector<uint8_t> label;  // a name drawn at the bottom of every picture: coverage values, or empty
     int labelWidth = 0;
     int labelHeight = 0;

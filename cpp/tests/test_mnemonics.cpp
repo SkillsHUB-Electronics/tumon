@@ -47,8 +47,8 @@ void CheckLanguage(const char* language, const tumon::Strings& t) {
             CheckPage(language, name, own);
         };
         page("Video", {t.showPreview});
-        page("Presentation", {t.insetEnable, t.insetCameraLabel});
-        page("Effects", {t.mirror, t.flip, t.lowLight, t.nameLabel, t.resetEffects});
+        page("Presentation", {t.insetEnable, t.insetCameraLabel, t.insetCutout});
+        page("Effects", {t.mirror, t.flip, t.lowLight, t.nameLabel, t.resetEffects, t.backgroundLabel, t.choosePicture});
         page("Guide", {t.troubleButton});
         page("Settings", {t.languageLabel, t.autoStart, t.runAtLogin, t.checkUpdates, t.checkNow, t.exitButton});
         page("About", {t.aboutLabel, t.releasesButton, t.privacyButton, t.noticesButton});

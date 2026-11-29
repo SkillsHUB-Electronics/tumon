@@ -27,6 +27,13 @@ From 0.4.0 the app also ships:
 
 Copyright in Qt belongs to The Qt Company Ltd. and other contributors; Tumon is not affiliated with them.
 
+From the next version, for background effects (and Qt's `imageformats\qjpeg.dll`, part of the Qt above):
+
+| Component | Version | License | How it is used |
+|---|---|---|---|
+| [ONNX Runtime](https://onnxruntime.ai) (`onnxruntime.dll`) | 1.32.0 | MIT, Copyright (c) Microsoft Corporation | Runs the model below, on this PC. From Microsoft's NuGet package, unchanged. Its license and its own third-party notices are installed beside the app. Its telemetry is switched off ([ADR 0006](docs/decisions/0006-onnx-runtime-for-segmentation.md)). |
+| MediaPipe Selfie Segmentation, landscape (`selfie_segmentation_landscape.onnx`) | ONNX conversion from [onnx-community](https://huggingface.co/onnx-community/mediapipe_selfie_segmentation_landscape) | Apache 2.0; the model is by Google ([model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf)) | Finds the person in a camera picture. Unchanged. The license text is installed as `Model-LICENSE-Apache-2.0.txt`. |
+
 ## Trademarks
 
 Iriun, OBS, SplitCam, TeamTalk, BearWare.dk, Microsoft, Windows and Media Foundation are trademarks of

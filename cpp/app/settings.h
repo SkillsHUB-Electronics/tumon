@@ -23,6 +23,7 @@ struct Settings {
     // Presentation mode: a camera drawn into a corner of a screen, window or network picture.
     bool presentation = false;
     std::wstring insetCamera;
+    bool insetCutout = false;  // show only the person, without the camera's background
     int insetCorner = 3;  // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     int insetSize = 1;    // 0 small, 1 medium, 2 large
     bool showPreview = true;             // show the camera picture in the window while sending
@@ -30,6 +31,8 @@ struct Settings {
     std::wstring skippedVersion;         // "X.Y.Z" the user chose not to be told about again
     Effects effects;                     // mirror, turn, zoom and colour for camera pictures
     std::wstring videoLabel;             // a name drawn on the video, or empty
+    int background = 0;                  // 0 none, 1 slight blur, 2 strong blur, 3..6 a colour, 7 the picture
+    std::wstring backgroundPicture;      // path of the chosen picture
 };
 
 Settings LoadSettings();

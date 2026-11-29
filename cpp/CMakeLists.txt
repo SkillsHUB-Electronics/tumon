@@ -52,7 +52,7 @@ target_link_libraries(tumon_vcam_ctl PRIVATE mfplat mf mfuuid mfsensorgroup ole3
 
 # The feeder engine, shared by the app and the console tool.
 add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/feeder/screen_capture.cpp src/feeder/bgra_fit.cpp
-            src/feeder/pip.cpp src/feeder/effects.cpp
+            src/feeder/pip.cpp src/feeder/effects.cpp src/feeder/background.cpp src/feeder/segmenter.cpp
             src/feeder/rtsp_source.cpp src/feeder/rtsp_url.cpp
             src/source/frame_generator.cpp src/channel/frame_channel.cpp)
 target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32 user32 d3d11 dwmapi windowsapp)
@@ -73,6 +73,27 @@ if(TUMON_RTSP)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${TUMON_FFMPEG_DIR}/share/ffmpeg/copyright"
                 "${CMAKE_BINARY_DIR}/$<CONFIG>/FFmpeg-LICENSE.txt"
         VERBATIM)
+endif()
+
+# Background effects: optional. Get the runtime and the model with packaging/ai/get-ai.ps1.
+set(TUMON_AI_DIR "$ENV{TUMON_AI_DIR}" CACHE PATH "ONNX Runtime and the segmentation model")
+set(TUMON_BACKGROUND OFF)
+if(TUMON_AI_DIR AND EXISTS "${TUMON_AI_DIR}/include/onnxruntime_cxx_api.h"
+   AND EXISTS "${TUMON_AI_DIR}/bin/selfie_segmentation_landscape.onnx")
+    set(TUMON_BACKGROUND ON)
+    file(TO_CMAKE_PATH "${TUMON_AI_DIR}" TUMON_AI)
+    target_compile_definitions(tumon_feeder_core PUBLIC TUMON_WITH_BACKGROUND)
+    target_include_directories(tumon_feeder_core SYSTEM PRIVATE "${TUMON_AI}/include")
+    # The runtime is loaded by hand (segmenter.cpp), so it is only copied beside the programs, not linked.
+    add_custom_target(tumon_ai_files ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/$<CONFIG>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${TUMON_AI}/bin/onnxruntime.dll"
+                "${TUMON_AI}/bin/selfie_segmentation_landscape.onnx" "${TUMON_AI}/licenses/ONNXRuntime-LICENSE.txt"
+                "${TUMON_AI}/licenses/ONNXRuntime-ThirdPartyNotices.txt" "${CMAKE_BINARY_DIR}/$<CONFIG>"
+        VERBATIM)
+    message(STATUS "Background effects: on (${TUMON_AI})")
+else()
+    message(STATUS "Background effects: off (set TUMON_AI_DIR; see packaging/ai/get-ai.ps1)")
 endif()
 
 add_executable(tumon_feeder tools/feeder.cpp)
@@ -112,7 +133,7 @@ if(Qt6_FOUND)
     add_custom_command(TARGET tumon POST_BUILD
         COMMAND Qt6::windeployqt $<IF:$<CONFIG:Debug>,--debug,--release> --no-translations --no-opengl-sw
                 --no-system-d3d-compiler --no-system-dxc-compiler --no-compiler-runtime
-                --skip-plugin-types generic,networkinformation,tls,imageformats,iconengines
+                --skip-plugin-types generic,networkinformation,tls,iconengines
                 $<TARGET_FILE:tumon>
         VERBATIM)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
@@ -159,6 +180,16 @@ add_test(NAME version_compare COMMAND test_version_compare)
 
 add_executable(test_effects tests/test_effects.cpp src/feeder/effects.cpp)
 add_test(NAME effects COMMAND test_effects)
+
+add_executable(test_background tests/test_background.cpp src/feeder/background.cpp)
+add_test(NAME background COMMAND test_background)
+
+if(TUMON_BACKGROUND)
+    add_executable(test_segmenter tests/test_segmenter.cpp src/feeder/segmenter.cpp)
+    target_compile_definitions(test_segmenter PRIVATE TUMON_WITH_BACKGROUND)
+    target_include_directories(test_segmenter SYSTEM PRIVATE "${TUMON_AI}/include")
+    add_test(NAME segmenter COMMAND test_segmenter "${TUMON_AI}/bin")
+endif()
 
 add_executable(test_idle_screen tests/test_idle_screen.cpp src/source/idle_screen.cpp)
 add_test(NAME idle_screen COMMAND test_idle_screen)

@@ -74,7 +74,8 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
   TeamTalk (user reports). Still: check readability, CPU use and screen-reader use of the source list.
 - [ ] Effects, stage A (mirror, turn, zoom, colour, name, pause): built, tried with a test camera and reported working
   by the user. Still: screen-reader use, processor use with a real camera. Stage B (needs person segmentation): background blur, virtual background,
-  automatic framing, spoken hints about the face's position; model licence and runtime to be chosen.
+  automatic framing, spoken hints about the face's position. Blur, backgrounds and the presentation cut-out are
+  built (ADR 0006) and wait for a release; automatic framing and spoken hints are not built.
 - [ ] Presentation mode (camera in a corner): built, unit-tested, and reported working with a real camera and in
   TeamTalk. Still: readability of small text, CPU use, mirroring, screen-reader use.
 - [ ] RTSP camera source: built with FFmpeg and checked against a local test camera. Still: a real Tapo camera, TeamTalk,

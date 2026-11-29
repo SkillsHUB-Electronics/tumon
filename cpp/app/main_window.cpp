@@ -9,6 +9,7 @@
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QFileDialog>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -36,6 +37,7 @@
 #include "../src/feeder/rtsp_source.h"
 #include "../src/feeder/rtsp_url.h"
 #include "../src/feeder/screen_capture.h"
+#include "../src/feeder/segmenter.h"
 #include "../src/source/yuy2_scaler.h"
 #include "resource.h"
 #include "text_scale.h"
@@ -313,6 +315,16 @@ QWidget* MainWindow::BuildPresentationPage() {
     right->addWidget(insetEnable_);
     right->addWidget(insetCameraLabel_);
     right->addWidget(insetCamera_);
+    insetCutout_ = new QCheckBox;
+    insetCutout_->setChecked(settings_.insetCutout);
+    insetCutout_->setVisible(Segmenter::Supported());
+    right->addWidget(insetCutout_);
+    connect(insetCutout_, &QCheckBox::toggled, this, [this](bool on) {
+        settings_.insetCutout = on;
+        SaveSettings(settings_);
+        ApplyFinishing();
+        if (sending_) ShowStatus(false);
+    });
 
     insetCornerLabel_ = Heading();
     right->addSpacing(6);
@@ -395,6 +407,7 @@ void MainWindow::InsetChanged(bool restart) {
 void MainWindow::UpdateInsetControls() {
     const bool on = settings_.presentation;
     insetCamera_->setEnabled(on);
+    insetCutout_->setEnabled(on);
     for (QRadioButton* button : corner_) button->setEnabled(on);
     for (QRadioButton* button : size_) button->setEnabled(on);
     const bool cameraSource = SelectedSource() && SelectedSource()->kind == SourceKind::Camera;
@@ -413,6 +426,43 @@ QWidget* MainWindow::BuildEffectsPage() {
     effectsPreviewLabel_ = Heading();
     left->addWidget(effectsPreviewLabel_);
     left->addWidget(effectsPreview_ = new Preview, 1);
+    // Behind the person: a list and, for a picture, a button.
+    auto* behind = new QHBoxLayout;
+    backgroundLabel_ = new QLabel;
+    background_choice_ = new QComboBox;
+    background_choice_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    background_choice_->setMinimumContentsLength(10);
+    for (int i = 0; i < 8; ++i) background_choice_->addItem(QString());
+    background_choice_->setCurrentIndex(settings_.background);
+    backgroundLabel_->setBuddy(background_choice_);
+    choosePicture_ = new QPushButton;
+    behind->addWidget(backgroundLabel_);
+    behind->addWidget(background_choice_, 1);
+    behind->addWidget(choosePicture_);
+    left->addLayout(behind);
+    for (QWidget* widget : {static_cast<QWidget*>(backgroundLabel_), static_cast<QWidget*>(background_choice_),
+                            static_cast<QWidget*>(choosePicture_)}) {
+        widget->setVisible(Segmenter::Supported());
+    }
+    choosePicture_->setEnabled(settings_.background == 7);
+    connect(background_choice_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        settings_.background = index;
+        choosePicture_->setEnabled(index == 7);
+        SaveSettings(settings_);
+        ApplyFinishing();
+        if (sending_) ShowStatus(false);
+    });
+    connect(choosePicture_, &QPushButton::clicked, this, [this] {
+        const QString path = QFileDialog::getOpenFileName(this, Plain(text_->choosePicture),
+                                                          QString::fromStdWString(settings_.backgroundPicture),
+                                                          T(text_->pictureFilter));
+        if (path.isEmpty()) return;
+        settings_.backgroundPicture = path.toStdWString();
+        pictureLoaded_.clear();  // read it again even if the path is the same
+        SaveSettings(settings_);
+        ApplyFinishing();
+        ShowStatus(true);
+    });
     effectsHint_ = new QLabel;
     effectsHint_->setObjectName("muted");
     effectsHint_->setWordWrap(true);
@@ -584,6 +634,43 @@ void MainWindow::ApplyFinishing() {
         BgraToYuy2(cover.constBits(), cover.width(), cover.height(), static_cast<int>(cover.bytesPerLine()),
                    finishing.cover.data());
     }
+    if (settings_.background > 0 && Segmenter::Supported()) {
+        auto toYuy2 = [](const QImage& image, std::vector<uint8_t>* out) {
+            out->resize(static_cast<size_t>(image.width()) * image.height() * 2);
+            BgraToYuy2(image.constBits(), image.width(), image.height(), static_cast<int>(image.bytesPerLine()), out->data());
+        };
+        if (settings_.background == 1) {
+            finishing.backgroundMode = BackgroundMode::SlightBlur;
+        } else if (settings_.background == 2) {
+            finishing.backgroundMode = BackgroundMode::StrongBlur;
+        } else if (settings_.background <= 6) {
+            const QColor colours[4] = {QColor(0x0b, 0x1f, 0x4b), QColor(0x6b, 0x72, 0x80), QColor(0x00, 0xa0, 0x40), Qt::white};
+            QImage plain(64, 36, QImage::Format_RGB32);
+            plain.fill(colours[settings_.background - 3]);
+            finishing.backgroundMode = BackgroundMode::Picture;
+            toYuy2(plain, &finishing.background);
+            finishing.backgroundWidth = plain.width();
+            finishing.backgroundHeight = plain.height();
+        } else {
+            if (pictureLoaded_ != settings_.backgroundPicture) {  // read and fitted once, not on every change
+                pictureLoaded_ = settings_.backgroundPicture;
+                picturePixels_.clear();
+                QImage image(QString::fromStdWString(pictureLoaded_));
+                if (!image.isNull()) {
+                    image = image.scaled(1280, 720, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                    image = image.copy((image.width() - 1280) / 2, (image.height() - 720) / 2, 1280, 720)
+                                .convertToFormat(QImage::Format_RGB32);
+                    toYuy2(image, &picturePixels_);
+                }
+            }
+            // Without a readable picture the background is still hidden.
+            finishing.backgroundMode = picturePixels_.empty() ? BackgroundMode::StrongBlur : BackgroundMode::Picture;
+            finishing.background = picturePixels_;
+            finishing.backgroundWidth = picturePixels_.empty() ? 0 : 1280;
+            finishing.backgroundHeight = picturePixels_.empty() ? 0 : 720;
+        }
+    }
+    finishing.insetCutout = settings_.insetCutout && Segmenter::Supported();
     feeder_.SetFinishing(finishing);
 }
 
@@ -832,6 +919,7 @@ void MainWindow::Retranslate() {
     insetPreviewLabel_->setText(T(t.previewLabel));
     insetEnable_->setText(T(t.insetEnable));
     insetCameraLabel_->setText(T(t.insetCameraLabel));
+    insetCutout_->setText(T(t.insetCutout));
     insetCamera_->setAccessibleName(Plain(t.insetCameraLabel));
     insetCornerLabel_->setText(T(t.insetCornerLabel));
     for (int i = 0; i < 4; ++i) {
@@ -866,6 +954,13 @@ void MainWindow::Retranslate() {
     nameLabel_->setText(T(t.nameLabel));
     name_->setAccessibleName(Plain(t.nameLabel));
     reset_->setText(T(t.resetEffects));
+    backgroundLabel_->setText(T(t.backgroundLabel));
+    background_choice_->setAccessibleName(Plain(t.backgroundLabel));
+    {
+        const QSignalBlocker quiet(background_choice_);
+        for (int i = 0; i < 8; ++i) background_choice_->setItemText(i, T(t.backgrounds[i]));
+    }
+    choosePicture_->setText(T(t.choosePicture));
     ApplyFinishing();  // the cover's words are translated
     tipsTitle_->setText(T(t.tipsLabel));
     tips_->setText(T(t.tips));
@@ -1203,6 +1298,7 @@ void MainWindow::OnStatus(const FeederStatus& status) {
     // Announce when the state changes, and when the first app starts or the last one stops using the camera.
     const bool changed = status.state != shownState_ || status.minimized != lastStatus_.minimized ||
                          status.insetProblem != lastStatus_.insetProblem ||
+                         status.backgroundProblem != lastStatus_.backgroundProblem ||
                          (status.consumers > 0) != (lastStatus_.consumers > 0);
     lastStatus_ = status;
     shownState_ = status.state;
@@ -1319,6 +1415,13 @@ std::wstring MainWindow::DescribeStatus() const {
                     swprintf_s(shown, t.insetShown, Plain(t.corners[settings_.insetCorner]).toLower().toStdWString().c_str());
                     corner = shown;
                 }
+            }
+            // Said after the rest: what is being done instead of the chosen background.
+            if (s.backgroundProblem) {
+                corner += sendingInset_ && settings_.insetCutout ? t.cutoutProblem : t.backgroundProblem;
+            } else if (settings_.background == 7 && picturePixels_.empty() && Segmenter::Supported() &&
+                       (sendingKind_ != SourceKind::Screen && sendingKind_ != SourceKind::Window || sendingInset_)) {
+                corner += t.noPicture;
             }
             if (s.consumers <= 0) {  // on only for the preview
                 swprintf_s(buffer, t.statusPreviewOnly, s.camera.c_str(), s.width, s.height);

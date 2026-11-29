@@ -12,8 +12,10 @@
 #include <mutex>
 
 #include "../channel/frame_channel.h"
+#include "background.h"
 #include "rtsp_source.h"
 #include "screen_capture.h"
+#include "segmenter.h"
 
 #pragma comment(lib, "mfplat")
 #pragma comment(lib, "mf")
@@ -261,6 +263,82 @@ HRESULT ReadPicture(Camera* camera, Use&& use) {
     return S_OK;
 }
 
+// The folder this program runs from: where the runtime and the model are.
+std::wstring ProgramFolder() {
+    wchar_t path[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    const std::wstring full(path, n < MAX_PATH ? n : 0);
+    const size_t slash = full.find_last_of(L'\\');
+    return slash == std::wstring::npos ? std::wstring() : full.substr(0, slash);
+}
+
+// The chosen background behind the person, for one camera. Used by the feeder thread only.
+class BehindThePerson {
+public:
+    // Returns the finished picture (stride width * 2). If the person cannot be found, the whole picture is blurred:
+    // what the user wanted hidden is never sent as it is.
+    const uint8_t* Apply(Segmenter* segmenter, const uint8_t* picture, int width, int height, int stride,
+                         const Finishing& finishing) {
+        const size_t bytes = static_cast<size_t>(width) * height * 2;
+        out_.resize(bytes);
+        input_.resize(3 * kMaskWidth * kMaskHeight);
+        mask_.resize(kMaskWidth * kMaskHeight);
+        if (!tried_) {
+            tried_ = true;
+            segmenter->Load(ProgramFolder());
+        }
+        problem_ = !segmenter->Loaded() || !PictureToModel(picture, width, height, stride, input_.data()) ||
+                   !segmenter->Run(input_.data(), mask_.data());
+        if (problem_) {
+            if (!BlurPicture(picture, width, height, stride, nullptr, true, out_.data())) memset(out_.data(), 0, bytes);
+            return out_.data();
+        }
+        SteadyMask(&kept_, mask_.data(), static_cast<int>(mask_.size()));
+        const uint8_t* behind = nullptr;
+        int behindWidth = width, behindHeight = height;
+        if (finishing.backgroundMode == BackgroundMode::Picture && !finishing.background.empty()) {
+            behind = finishing.background.data();
+            behindWidth = finishing.backgroundWidth;
+            behindHeight = finishing.backgroundHeight;
+        } else {
+            blurred_.resize(bytes);
+            BlurPicture(picture, width, height, stride, kept_.data(),
+                        finishing.backgroundMode != BackgroundMode::SlightBlur, blurred_.data());
+            behind = blurred_.data();
+        }
+        if (!OverBackground(picture, width, height, stride, kept_.data(), behind, behindWidth, behindHeight, out_.data())) {
+            problem_ = true;
+            BlurPicture(picture, width, height, stride, nullptr, true, out_.data());
+        }
+        return out_.data();
+    }
+
+    bool Problem() const { return problem_; }
+    void Forget() { kept_.clear(); }
+
+    // Which pixels are the person, for drawing only them; null if the person cannot be found.
+    const uint8_t* PersonOnly(Segmenter* segmenter, const uint8_t* picture, int width, int height, int stride) {
+        input_.resize(3 * kMaskWidth * kMaskHeight);
+        mask_.resize(kMaskWidth * kMaskHeight);
+        if (!tried_) {
+            tried_ = true;
+            segmenter->Load(ProgramFolder());
+        }
+        problem_ = !segmenter->Loaded() || !PictureToModel(picture, width, height, stride, input_.data()) ||
+                   !segmenter->Run(input_.data(), mask_.data());
+        if (problem_) return nullptr;
+        SteadyMask(&kept_, mask_.data(), static_cast<int>(mask_.size()));
+        problem_ = !PersonAlpha(picture, width, height, stride, kept_.data(), &alpha_);
+        return problem_ ? nullptr : alpha_.data();
+    }
+
+private:
+    bool tried_ = false;  // one try to load per Start
+    bool problem_ = false;
+    std::vector<float> input_, mask_, kept_;
+    std::vector<uint8_t> blurred_, out_, alpha_;
+};
+
 // Presentation mode's small camera. It is read on its own thread, because waiting for its next picture would slow the
 // main picture down; the newest picture is kept for drawing.
 class InsetCamera {
@@ -284,16 +362,33 @@ public:
         picture_.clear();
     }
 
-    // Draws the newest picture, if there is one, with the camera effects into `main`.
-    void DrawInto(uint8_t* main, int width, int height, Corner corner, InsetSize size, const Effects& effects) {
-        std::lock_guard<std::mutex> hold(lock_);
-        if (picture_.empty()) return;
-        const uint8_t* shown = picture_.data();
-        if (effects.Any()) {
-            changed_.resize(picture_.size());
-            if (ApplyEffects(picture_.data(), width_, height_, width_ * 2, effects, changed_.data())) shown = changed_.data();
+    // Draws the newest picture, if there is one, with the camera effects and background into `main`.
+    void DrawInto(uint8_t* main, int width, int height, Corner corner, InsetSize size, const Finishing& finishing,
+                  Segmenter* segmenter, BehindThePerson* behind) {
+        int w = 0, h = 0;
+        {
+            std::lock_guard<std::mutex> hold(lock_);
+            if (picture_.empty()) return;
+            copy_ = picture_;
+            w = width_;
+            h = height_;
         }
-        DrawInset(main, width, height, width * 2, shown, width_, height_, width_ * 2, corner, size);
+        const uint8_t* shown = copy_.data();
+        if (finishing.effects.Any()) {
+            changed_.resize(copy_.size());
+            if (ApplyEffects(copy_.data(), w, h, w * 2, finishing.effects, changed_.data())) shown = changed_.data();
+        }
+        if (finishing.insetCutout) {
+            // If the person cannot be found, nothing is drawn: the camera's room is never shown instead.
+            if (const uint8_t* alpha = behind->PersonOnly(segmenter, shown, w, h, w * 2)) {
+                DrawCutout(main, width, height, width * 2, shown, alpha, w, h, w * 2, corner, size);
+            }
+            return;
+        }
+        if (finishing.backgroundMode != BackgroundMode::None) {
+            shown = behind->Apply(segmenter, shown, w, h, w * 2, finishing);
+        }
+        DrawInset(main, width, height, width * 2, shown, w, h, w * 2, corner, size);
     }
 
 private:
@@ -351,6 +446,7 @@ private:
     std::mutex lock_;
     std::vector<uint8_t> picture_;
     std::vector<uint8_t> changed_;
+    std::vector<uint8_t> copy_;
     int width_ = 0;
     int height_ = 0;
 };
@@ -447,6 +543,9 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     Finishing finishing;
     unsigned finishingSeen = 0;
     std::vector<uint8_t> adjusted, labelled;
+    Segmenter segmenter;
+    BehindThePerson behindMain, behindInset;
+    bool backgroundProblemSeen = false;
     // A camera picture with effects and label, sent and shown.
     auto deliverCamera = [&](const uint8_t* data, int w, int h, int stride, bool preview) {
         if (finishing.effects.Any()) {
@@ -455,6 +554,10 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
                 data = adjusted.data();
                 stride = w * 2;
             }
+        }
+        if (finishing.backgroundMode != BackgroundMode::None) {
+            data = behindMain.Apply(&segmenter, data, w, h, stride, finishing);
+            stride = w * 2;
         }
         if (!finishing.label.empty()) {
             labelled.resize(static_cast<size_t>(w) * h * 2);
@@ -499,6 +602,11 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             std::lock_guard<std::mutex> hold(finishingLock_);
             finishing = finishing_;
             finishingSeen = finishingChange_;
+            if (finishing.backgroundMode == BackgroundMode::None && !finishing.insetCutout) {
+                behindMain.Forget();
+                behindInset.Forget();
+                status.backgroundProblem = false;
+            }
         }
         if (windowGone()) {  // for good: the app stops sending when it hears this
             closeSource();
@@ -602,11 +710,14 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
                         adjusted.resize(picture.size());
                         if (ApplyEffects(out, w, h, w * 2, finishing.effects, adjusted.data())) out = adjusted.data();
                     }
+                    if (isNetwork && finishing.backgroundMode != BackgroundMode::None) {
+                        out = behindMain.Apply(&segmenter, out, w, h, w * 2, finishing);
+                    }
                     if (useInset || !finishing.label.empty()) {
                         composed.assign(out, out + picture.size());  // the source keeps its picture for the next round
                         if (useInset) {
                             inset.DrawInto(composed.data(), w, h, static_cast<Corner>(insetCorner_.load()),
-                                           static_cast<InsetSize>(insetSize_.load()), finishing.effects);
+                                           static_cast<InsetSize>(insetSize_.load()), finishing, &segmenter, &behindInset);
                         }
                         if (!finishing.label.empty()) {  // not on top of the small camera
                             const bool right = useInset && static_cast<Corner>(insetCorner_.load()) == Corner::BottomLeft;
@@ -639,6 +750,13 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
         if (isCamera) {
             status.width = camera.width;
             status.height = camera.height;
+        }
+        const bool backgroundProblem = (finishing.backgroundMode != BackgroundMode::None || finishing.insetCutout) &&
+                                       (behindMain.Problem() || behindInset.Problem());
+        if (backgroundProblem != backgroundProblemSeen) {
+            backgroundProblemSeen = backgroundProblem;
+            status.backgroundProblem = backgroundProblem;
+            if (!isNetwork || announced) report(FeederState::Streaming);
         }
 
         const ULONGLONG now = GetTickCount64();

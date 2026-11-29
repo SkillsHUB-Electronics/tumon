@@ -7,6 +7,22 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Backgrounds** (*Effects* tab): slight or strong blur, a plain colour, or your own picture behind you, for camera
+  and network pictures and the small camera of presentation mode. The person is found on the PC by MediaPipe Selfie
+  Segmentation run with ONNX Runtime 1.32.0 (telemetry off), loaded only when used. If the person cannot be found,
+  the **whole picture is blurred** instead of being sent as it is. New tests `background` and `segmenter`;
+  `packaging/ai/get-ai.ps1` fetches the runtime and model. The installer grows by about 5 MB.
+  Checked on one PC with the local test camera: colour, picture, missing picture and blur show in the preview, and
+  in over 40 s with blur running the app's only TCP connection was to that test camera on 127.0.0.1 (no UDP).
+  The picture work was checked on a sample photo. Tried by the user with a real camera: it works, but the edge around the person was not neat enough; the mask is
+  therefore now fitted to the edges in the picture (a guided filter on its brightness and colour), which on two
+  sample photos removes the jagged rim. About 15 ms per 1280x720 picture on the build PC, plus the model. The user then reported the edge as neat.
+- **Remove my background** (*Presentation* tab): only the person from the small camera is drawn over the
+  presentation, without a box or frame, standing on the lower edge in the bottom corners. If the person cannot be
+  found, the camera is left out, never shown with its room. Checked on sample photos over a drawn slide; the user
+  then reported it good.
+
 ### Verified
 - `v0.6.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the
