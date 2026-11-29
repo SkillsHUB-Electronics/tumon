@@ -1,5 +1,6 @@
 #include "main_window.h"
 
+#include <QAbstractButton>
 #include <QAccessible>
 #include <QApplication>
 #include <QButtonGroup>
@@ -127,7 +128,6 @@ void MainWindow::Build() {
     tabs_->setExpanding(false);
     tabs_->setDrawBase(false);
     tabs_->setIconSize(QSize(18, 18));
-    tabs_->setFocusPolicy(Qt::StrongFocus);
     for (int i = 0; i < kTabs; ++i) tabs_->addTab(QString());
     body->addWidget(tabs_);
     body->addWidget(BuildSourceCard());
@@ -158,6 +158,10 @@ void MainWindow::Build() {
         pages_->setCurrentIndex(index);
         UpdatePreview();
     });
+    // Take keyboard focus from the Tab key only, not from a mouse click: the focus outline then shows for keyboard
+    // users, who need it, and not after clicking.
+    tabs_->setFocusPolicy(Qt::TabFocus);
+    for (QAbstractButton* button : findChildren<QAbstractButton*>()) button->setFocusPolicy(Qt::TabFocus);
     auto changeTab = [this](int step) { tabs_->setCurrentIndex((tabs_->currentIndex() + step + kTabs) % kTabs); };
     connect(new QShortcut(QKeySequence("Ctrl+Tab"), this), &QShortcut::activated, this, [changeTab] { changeTab(1); });
     connect(new QShortcut(QKeySequence("Ctrl+Shift+Tab"), this), &QShortcut::activated, this, [changeTab] { changeTab(-1); });

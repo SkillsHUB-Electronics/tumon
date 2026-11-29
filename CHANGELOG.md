@@ -20,7 +20,8 @@ Released as a normal release on the maintainer's instruction; the installer is n
 - **Theme:** *Light* (default), *Dark* or *System*. With Windows high contrast the app's colours are dropped.
 - The TeamTalk instructions are on the *Guide* tab. In the source card the network camera's button is greyed out unless
   that camera is chosen. *Exit* is on *Settings*; the tray menu can choose the source and open *Settings*.
-- **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources, Esc hides the window.
+- **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources, Esc hides the window. The focus
+  outline on tabs and buttons appears when reached with the keyboard, not after a mouse click.
 - The preview releases the camera while another tab than *Video* is open.
 - Qt (LGPL v3) and the Visual C++ runtime now ship with the app, with Qt's licence texts and its list of third-party
   parts.
