@@ -7,6 +7,11 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-29
+
+Keyboard and large-text fixes. Installer: `Tumon-Setup-0.5.1.exe` (not code-signed). See
+[the release notes](docs/release-notes/v0.5.1.md).
+
 ### Fixed
 - Keyboard: each group of choices (corner, size, theme) is one Tab stop on the chosen one, and the arrow keys choose.
   Before, Tab landed on the first choice and the arrows moved without choosing.
@@ -23,6 +28,9 @@ All notable changes to Tumon are listed here. The format follows
   repository's *Settings > Social preview*.
 
 ### Verified
+- The 0.5.1 installer was installed on the build PC (the 21 compared program files match the build); the user
+  reported that it works well. Screen readers, high contrast and the real Windows text size setting were not
+  reported as tried.
 - `v0.5.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the
   local files.
@@ -347,7 +355,8 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.2.0...v0.3.0

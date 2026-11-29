@@ -27,7 +27,7 @@ requirements from the first version. They are acceptance criteria, not polish.
 - Accessibility Insights for Windows to inspect the UI Automation tree.
 - Ask blind TeamTalk users to try each milestone build; their reports outrank feature requests.
 
-## Checked so far (development build after 0.5.0, one PC)
+## Checked so far (0.5.1, one PC)
 
 - Tab order on all five pages has no trap; every focusable control has a name and a role in UI Automation.
 - Arrow keys in the radio groups; focus outlines in the light theme; text contrast of both themes (computed).
