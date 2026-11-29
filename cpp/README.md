@@ -13,6 +13,8 @@ The Windows-side camera. **Status: Milestone 0 test camera**, not the final prod
 | `tumon_mfinfo.exe` | Lists every Media Foundation video device with its **native** media types; can read frames from one. This is how we learned what Iriun, the Surface camera and the SplitCam driver really offer. |
 | `test_frame_generator.exe` | Unit checks for the picture generator (sizes, no buffer overrun, colours, bad arguments). |
 | `tumon_capture_test.exe` | Run by hand on a desktop: captures a window it creates itself and checks the picture and rate. |
+| `tumon_rtsp_test.exe` | Run by hand with `tools/rtsp_test_server.py`: checks pictures, wrong password, dead address. |
+| `test_rtsp_url.exe` | Unit checks for building the network camera address. |
 | `test_bgra_fit.exe` | Unit checks for fitting a captured picture into the output size. |
 | `test_idle_screen.exe` | Unit checks for the logo picture: scaling and cropping, the turning circle, bad arguments. |
 
@@ -24,7 +26,8 @@ cpp/
 ├─ app/                       Tumon.exe: dialog, tray icon, settings, strings (en, id), resources, manifest
 ├─ src/channel/               frame_channel.*: shared-memory protocol, source side and feeder side
 ├─ src/feeder/                camera_feeder.*: the engine that reads a camera, screen or window (app and console tool);
-│                             screen_capture.* (Windows.Graphics.Capture), bgra_fit.* (fit into 1280x720)
+│                             screen_capture.* (Windows.Graphics.Capture), bgra_fit.* (fit into 1280x720),
+│                             rtsp_source.* (FFmpeg, optional), rtsp_url.* (address and account)
 ├─ src/source/                the DLL (also yuy2_scaler.*: fit a live picture into the requested size)
 │  ├─ dllmain.cpp             DllGetClassObject, DllRegisterServer (HKLM), class factory
 │  ├─ activator.*             the COM class MFCreateVirtualCamera instantiates; hands out the source
@@ -41,7 +44,8 @@ cpp/
 └─ tests/                     test_*.cpp
 ```
 
-No third-party code is bundled: only Windows SDK headers and the C++ standard library. The C runtime is linked
+No third-party code is in these sources. The only third-party library is FFmpeg for network cameras (separate DLLs,
+loaded by the app, never by the camera DLL); everything else is the Windows SDK and the C++ standard library. The C runtime is linked
 statically, so the DLL depends only on system DLLs (checked with `dumpbin /dependents`).
 
 ## Build

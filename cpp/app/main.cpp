@@ -18,6 +18,8 @@
 #include <vector>
 
 #include "../src/feeder/camera_feeder.h"
+#include "../src/feeder/rtsp_source.h"
+#include "../src/feeder/rtsp_url.h"
 #include "../src/feeder/screen_capture.h"
 #include "../src/source/yuy2_scaler.h"
 #include "resource.h"
@@ -116,8 +118,12 @@ std::wstring DescribeStatus() {
     const tumon::FeederStatus& s = g_app.lastStatus;
     wchar_t buffer[600];
     const bool camera = g_app.sendingKind == tumon::SourceKind::Camera;
+    const bool network = g_app.sendingKind == tumon::SourceKind::Network;
     switch (g_app.sending ? s.state : tumon::FeederState::Stopped) {
-        case tumon::FeederState::Waiting: return camera ? t.statusWaiting : t.statusWaitingScreen;
+        case tumon::FeederState::Waiting:
+            // A network camera that is wanted (preview or a viewer) but has no picture yet is connecting.
+            if (network && g_app.settings.showPreview && IsWindowVisible(g_app.window)) return t.statusConnecting;
+            return camera || network ? t.statusWaiting : t.statusWaitingScreen;
         case tumon::FeederState::Streaming: {
             if (s.minimized) return t.statusMinimized;
             if (s.consumers <= 0) {  // on only for the preview
@@ -133,6 +139,7 @@ std::wstring DescribeStatus() {
             return out;
         }
         case tumon::FeederState::CameraProblem:
+            if (network) return t.statusNetworkProblem;
             swprintf_s(buffer, camera ? t.statusProblem : t.statusCaptureProblem, static_cast<unsigned>(s.error));
             return buffer;
         case tumon::FeederState::CameraMissing: return camera ? t.statusMissing : t.statusWindowGone;
@@ -290,6 +297,8 @@ void ApplyTexts() {
     SetDlgItemTextW(w, IDC_EXIT, t.exitButton);
     SetDlgItemTextW(w, IDC_PREVIEW_LABEL, t.previewLabel);
     SetDlgItemTextW(w, IDC_SHOWPREVIEW, t.showPreview);
+    SetDlgItemTextW(w, IDC_NETWORK, t.networkButton);
+    ShowWindow(GetDlgItem(w, IDC_NETWORK), tumon::RtspSource::Supported() ? SW_SHOW : SW_HIDE);
 
     HWND language = GetDlgItem(w, IDC_LANG);
     ComboBox_ResetContent(language);
@@ -311,13 +320,15 @@ const Source* SelectedSource() {
 }
 
 void RememberSource(const Source& source) {
-    if (source.kind == tumon::SourceKind::Camera) {
+    if (source.kind == tumon::SourceKind::Window) return;  // windows are not remembered
+    g_app.settings.useNetwork = source.kind == tumon::SourceKind::Network;
+    if (source.kind == tumon::SourceKind::Network) {
+        // nothing else to remember: the address is set in its own dialog
+    } else if (source.kind == tumon::SourceKind::Camera) {
         g_app.settings.camera = source.label;
         g_app.settings.screen.clear();
-    } else if (source.kind == tumon::SourceKind::Screen) {
-        g_app.settings.screen = source.device;
     } else {
-        return;  // windows are not remembered
+        g_app.settings.screen = source.device;
     }
     tumon::SaveSettings(g_app.settings);
 }
@@ -332,19 +343,25 @@ void RefreshSources() {
     std::vector<Source> sources;
     int selected = -1;
     for (const std::wstring& name : tumon::ListSourceCameras()) {
-        if (g_app.settings.screen.empty() && name == g_app.settings.camera) selected = static_cast<int>(sources.size());
+        if (!g_app.settings.useNetwork && g_app.settings.screen.empty() && name == g_app.settings.camera) {
+            selected = static_cast<int>(sources.size());
+        }
         sources.push_back({tumon::SourceKind::Camera, name, L"", nullptr, nullptr});
     }
     // Keep showing a saved camera that is unplugged right now: the feeder waits for it.
-    if (selected < 0 && g_app.settings.screen.empty() && !g_app.settings.camera.empty()) {
+    if (selected < 0 && !g_app.settings.useNetwork && g_app.settings.screen.empty() && !g_app.settings.camera.empty()) {
         selected = static_cast<int>(sources.size());
         sources.push_back({tumon::SourceKind::Camera, g_app.settings.camera, L"", nullptr, nullptr});
+    }
+    if (tumon::RtspSource::Supported()) {
+        if (g_app.settings.useNetwork) selected = static_cast<int>(sources.size());
+        sources.push_back({tumon::SourceKind::Network, t.sourceNetwork, L"", nullptr, nullptr});
     }
     int number = 0;
     for (const tumon::ScreenInfo& screen : tumon::ListScreens()) {
         wchar_t label[100];
         swprintf_s(label, screen.primary ? t.sourceMainScreen : t.sourceScreen, ++number, screen.width, screen.height);
-        if (screen.device == g_app.settings.screen) selected = static_cast<int>(sources.size());
+        if (!g_app.settings.useNetwork && screen.device == g_app.settings.screen) selected = static_cast<int>(sources.size());
         sources.push_back({tumon::SourceKind::Screen, label, screen.device, screen.monitor, nullptr});
     }
     for (const tumon::WindowInfo& window : tumon::ListWindows()) {
@@ -364,6 +381,64 @@ void RefreshSources() {
     ShowStatus(false);
 }
 
+std::string Utf8(const std::wstring& text) {
+    if (text.empty()) return std::string();
+    const int size = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), size, nullptr, nullptr);
+    return out;
+}
+
+std::wstring ItemText(HWND dialog, int id) {
+    const HWND item = GetDlgItem(dialog, id);
+    std::wstring text(static_cast<size_t>(GetWindowTextLengthW(item)) + 1, L'\0');
+    text.resize(static_cast<size_t>(GetWindowTextW(item, text.data(), static_cast<int>(text.size()))));
+    return text;
+}
+
+INT_PTR CALLBACK NetworkDialog(HWND window, UINT message, WPARAM wParam, LPARAM) {
+    const tumon::Strings& t = *g_app.text;
+    switch (message) {
+        case WM_INITDIALOG:
+            SetWindowTextW(window, t.networkTitle);
+            SetDlgItemTextW(window, IDC_NET_ADDRESS_LABEL, t.networkAddress);
+            SetDlgItemTextW(window, IDC_NET_USER_LABEL, t.networkUser);
+            SetDlgItemTextW(window, IDC_NET_PASSWORD_LABEL, t.networkPassword);
+            SetDlgItemTextW(window, IDC_NET_NOTE, t.networkNote);
+            SetDlgItemTextW(window, IDCANCEL, t.cancel);
+            SetDlgItemTextW(window, IDC_NET_ADDRESS, g_app.settings.networkAddress.c_str());
+            SetDlgItemTextW(window, IDC_NET_USER, g_app.settings.networkUser.c_str());
+            SetDlgItemTextW(window, IDC_NET_PASSWORD, g_app.settings.networkPassword.c_str());
+            return TRUE;
+        case WM_COMMAND:
+            if (LOWORD(wParam) == IDOK) {
+                const std::wstring address = ItemText(window, IDC_NET_ADDRESS);
+                std::string url;
+                if (!address.empty() && !tumon::ComposeRtspUrl(Utf8(address), "", "", &url)) {
+                    MessageBoxW(window, t.networkBadAddress, t.networkTitle, MB_ICONWARNING);
+                    SetFocus(GetDlgItem(window, IDC_NET_ADDRESS));
+                    return TRUE;
+                }
+                g_app.settings.networkAddress = address;
+                g_app.settings.networkUser = ItemText(window, IDC_NET_USER);
+                g_app.settings.networkPassword = ItemText(window, IDC_NET_PASSWORD);
+                tumon::SaveSettings(g_app.settings);
+                EndDialog(window, IDOK);
+                return TRUE;
+            }
+            if (LOWORD(wParam) == IDCANCEL) {
+                EndDialog(window, IDCANCEL);
+                return TRUE;
+            }
+            break;
+    }
+    return FALSE;
+}
+
+bool EditNetworkCamera() {
+    return DialogBoxParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_NETWORK), g_app.window, NetworkDialog, 0) == IDOK;
+}
+
 void StopSending() {
     g_app.feeder.Stop();
     SetWindowDisplayAffinity(g_app.window, WDA_NONE);
@@ -381,9 +456,19 @@ void StartSending() {
         ShowStatus(true);
         return;
     }
-    RememberSource(*source);
+    const Source chosen = *source;  // the dialog below runs a message loop, which may rebuild the list
+    RememberSource(chosen);
+    source = &chosen;
 
     tumon::FeederOptions options;
+    if (source->kind == tumon::SourceKind::Network) {
+        if (g_app.settings.networkAddress.empty() && (!EditNetworkCamera() || g_app.settings.networkAddress.empty())) return;
+        if (!tumon::ComposeRtspUrl(Utf8(g_app.settings.networkAddress), Utf8(g_app.settings.networkUser),
+                                   Utf8(g_app.settings.networkPassword), &options.url)) {
+            ShowStatus(true);
+            return;
+        }
+    }
     options.kind = source->kind;
     options.camera = source->label;
     options.monitor = source->monitor;
@@ -460,7 +545,8 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             ApplyTexts();
             // Only a camera starts by itself. A screen or window is shared only when the user presses Start.
             if (g_app.settings.startSendingOnOpen && g_app.installed && SelectedSource() &&
-                SelectedSource()->kind == tumon::SourceKind::Camera) {
+                (SelectedSource()->kind == tumon::SourceKind::Camera ||
+                 (SelectedSource()->kind == tumon::SourceKind::Network && !g_app.settings.networkAddress.empty()))) {
                 StartSending();
             }
             return TRUE;  // let the dialog set the focus on the first control
@@ -483,6 +569,7 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                         if (g_app.sending) {
                             // Camera to camera switches at once. Anything involving a screen or window stops first:
                             // arrowing through the list must never share things one after another.
+                            // A network camera needs Start too: arrowing past it must not open a connection.
                             if (source.kind == tumon::SourceKind::Camera && g_app.sendingKind == tumon::SourceKind::Camera) {
                                 StartSending();
                             } else {
@@ -503,6 +590,13 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     CheckDlgButton(window, IDC_RUNATLOGIN, tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
                     return TRUE;
                 }
+                case IDC_NETWORK:
+                    // A change takes effect at once if the network camera is being sent.
+                    if (EditNetworkCamera() && g_app.sending && g_app.sendingKind == tumon::SourceKind::Network) {
+                        if (g_app.settings.networkAddress.empty()) StopSending();
+                        else StartSending();
+                    }
+                    return TRUE;
                 case IDC_SHOWPREVIEW:
                     g_app.settings.showPreview = IsDlgButtonChecked(window, IDC_SHOWPREVIEW) == BST_CHECKED;
                     tumon::SaveSettings(g_app.settings);

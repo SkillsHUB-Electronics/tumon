@@ -48,6 +48,18 @@ struct Strings {
     const wchar_t* statusWindowGone;
     const wchar_t* statusMinimized;
     const wchar_t* statusSourceChanged;
+
+    const wchar_t* sourceNetwork;
+    const wchar_t* networkButton;
+    const wchar_t* networkTitle;
+    const wchar_t* networkAddress;
+    const wchar_t* networkUser;
+    const wchar_t* networkPassword;
+    const wchar_t* networkNote;
+    const wchar_t* cancel;
+    const wchar_t* networkBadAddress;
+    const wchar_t* statusConnecting;
+    const wchar_t* statusNetworkProblem;
 };
 
 inline const Strings kEnglish = {
@@ -96,6 +108,20 @@ inline const Strings kEnglish = {
     L"The chosen window is closed. Choose another source and press Start.",
     L"The shared window is minimized, so the picture does not change. Restore the window.",
     L"Source changed and sending stopped. Press Start to share the new source.",
+
+    L"Network camera (RTSP)",
+    L"Network camera setti&ngs...",
+    L"Network camera",
+    L"&Address (for example rtsp://192.168.1.20:554/stream1):",
+    L"Camera &user name:",
+    L"Camera &password:",
+    L"Use the camera's own account. The password is stored encrypted for your Windows user. "
+    L"Network video is read with FFmpeg (LGPL 2.1 or later).",
+    L"Cancel",
+    L"The address must start with rtsp:// and must not contain the user name or password. Type those in their boxes.",
+    L"Connecting to the network camera...",
+    L"The network camera cannot be reached, or refused the user name or password. Tumon will try again. Check the "
+    L"address, the camera account, and that the camera is on the same network.",
 };
 
 inline const Strings kIndonesian = {
@@ -144,6 +170,20 @@ inline const Strings kIndonesian = {
     L"Jendela yang dipilih sudah ditutup. Pilih sumber lain lalu tekan Mulai.",
     L"Jendela yang dibagikan sedang diminimalkan, jadi gambarnya tidak berubah. Tampilkan lagi jendelanya.",
     L"Sumber diganti dan pengiriman dihentikan. Tekan Mulai untuk membagikan sumber baru.",
+
+    L"Kamera jaringan (RTSP)",
+    L"Pe&ngaturan kamera jaringan...",
+    L"Kamera jaringan",
+    L"&Alamat (misalnya rtsp://192.168.1.20:554/stream1):",
+    L"Nama peng&guna kamera:",
+    L"Kata &sandi kamera:",
+    L"Pakai akun milik kamera. Kata sandi disimpan terenkripsi untuk pengguna Windows Anda. "
+    L"Video jaringan dibaca dengan FFmpeg (LGPL 2.1 atau lebih baru).",
+    L"Batal",
+    L"Alamat harus diawali rtsp:// dan tidak boleh berisi nama pengguna atau kata sandi. Isikan di kotaknya masing-masing.",
+    L"Menghubungi kamera jaringan...",
+    L"Kamera jaringan tidak dapat dihubungi, atau menolak nama pengguna atau kata sandi. Tumon akan mencoba lagi. "
+    L"Periksa alamat, akun kamera, dan pastikan kamera ada di jaringan yang sama.",
 };
 
 }  // namespace tumon

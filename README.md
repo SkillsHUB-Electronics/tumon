@@ -81,7 +81,7 @@ in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision i
 | **Virtual camera** | "Tumon Camera" as a permanent Windows camera; YUY2, NV12, RGB32 and I420 at 320x240, 640x480 and 1280x720, 30 fps |
 | **Sources** | A laptop camera (USB webcams are not yet tested) |
 | **Picture** | Fitted into the chosen size without stretching |
-| **Next version** | Preview in the app window; share a screen or an application window (not yet in a release) |
+| **Next version** | Preview in the app window; share a screen or an application window; network (RTSP) cameras (not yet in a release) |
 | **App** | Camera list, Start and Stop, tray icon, start sending on open, open at sign-in |
 | **Interface** | English and Bahasa Indonesia; not yet tried by a screen-reader user |
 | **TeamTalk** | Listed by TeamTalk 5.23, resolution list filled, video received by a second PC |
@@ -111,7 +111,7 @@ cmake --build $env:USERPROFILE\build\tumon --config Release
 ctest --test-dir $env:USERPROFILE\build\tumon -C Release --output-on-failure
 ```
 
-The tests need no installation or administrator rights. The installer and trying the camera are covered in
+Network cameras additionally need FFmpeg (see [docs/building.md](docs/building.md)). The tests need no installation or administrator rights. The installer and trying the camera are covered in
 [docs/building.md](docs/building.md) and [tools/test-camera](tools/test-camera/README.md).
 
 ## Architecture
@@ -147,7 +147,7 @@ problems privately as described in [SECURITY.md](SECURITY.md). Everyone taking p
 
 ## License, privacy and credits
 
-Tumon's source code is under the [MIT License](LICENSE). Copyright (c) 2026 SkillsHUB Electronics. The camera follows
+Tumon's source code is under the [MIT License](LICENSE). The next version ships FFmpeg (LGPL 2.1 or later) as separate DLLs. Copyright (c) 2026 SkillsHUB Electronics. The camera follows
 the pattern shown by Simon Mourier's MIT-licensed VCamSample; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The [privacy policy](PRIVACY.md) explains what happens to your video.
 

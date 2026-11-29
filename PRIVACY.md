@@ -1,6 +1,6 @@
 # Privacy
 
-*For Tumon 0.2.0, which sends nothing off the PC by itself. This page is updated before any version that
+*For Tumon 0.2.0, which sends nothing off the PC by itself (the next version can connect to a network camera, below). This page is updated before any version that
 sends data anywhere.*
 
 - **Video is processed on your PC.** Frames from your cameras are passed from the Tumon app to the virtual
@@ -18,6 +18,10 @@ sends data anywhere.*
   everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever
   sees your video. Sharing never starts by itself, ends when you press *Stop* or close the shared window, and window
   titles are not saved.
+- **Network (RTSP) cameras (next version, not in 0.2.0).** Only if you set one up and use it, Tumon connects over
+  your network to the address you typed and receives that camera's video. Nothing goes to a server of ours. The
+  address and user name are stored in your Windows user's registry and the password is stored there encrypted with
+  Windows data protection. Plain RTSP is not encrypted on the network.
 - **No accounts, no analytics, no advertising identifiers.**
 - **Settings** (chosen camera, whether to start sending when Tumon opens, language) are stored locally for your Windows
   user in the registry. "Open Tumon when I sign in" adds one entry to your user's Run key; unticking it removes it.

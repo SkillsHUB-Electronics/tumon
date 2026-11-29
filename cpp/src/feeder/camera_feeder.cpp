@@ -11,6 +11,7 @@
 #include <cwctype>
 
 #include "../channel/frame_channel.h"
+#include "rtsp_source.h"
 #include "screen_capture.h"
 
 #pragma comment(lib, "mfplat")
@@ -330,6 +331,9 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     FrameChannelClient channel;
     Camera camera;
     ScreenCapture capture;  // used instead of the camera for a screen or window
+    RtspSource network;     // used for a network camera
+    const bool isNetwork = options.kind == SourceKind::Network;
+    bool announced = false;  // the network camera delivered its first picture
     Pacer pacer;
     // Remember who owns the chosen window. Windows reuses window handles, so once it is closed nothing else may be
     // captured in its place.
@@ -345,10 +349,11 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
         return windowClosed;
     };
     const bool isCamera = options.kind == SourceKind::Camera;
-    auto sourceOpen = [&]() { return isCamera ? camera.IsOpen() : capture.IsOpen(); };
+    auto sourceOpen = [&]() { return isCamera ? camera.IsOpen() : isNetwork ? network.IsOpen() : capture.IsOpen(); };
     auto closeSource = [&]() {
         camera.Close();
         capture.Close();
+        network.Close();
     };
     uint64_t sentAtLastReport = 0;
     ULONGLONG lastReport = GetTickCount64();
@@ -404,6 +409,9 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             HRESULT hr = S_OK;
             if (isCamera) {
                 hr = OpenCamera(options, &camera, &missing);
+            } else if (isNetwork) {
+                hr = network.Open(options.url);
+                announced = false;
             } else {
                 const HWND target = options.kind == SourceKind::Window ? options.window : nullptr;
                 missing = windowGone();
@@ -422,18 +430,22 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             status.minimized = false;
             sentAtLastReport = status.sent;
             lastReport = GetTickCount64();
-            enter(FeederState::Streaming);
+            if (!isNetwork) enter(FeederState::Streaming);  // a network camera: once its first picture is here
         }
 
         HRESULT hr = S_OK;
         if (isCamera) {
             hr = Pump(&camera, &channel, &status.sent, preview ? &options.onPicture : nullptr);
         } else {
-            // Windows delivers a picture only when something changes, so send the latest one at a steady 30 per
-            // second; otherwise Tumon Camera would think the feeder had stopped.
+            // A screen gives a picture only when something changes, and a network camera has its own rhythm, so send
+            // the latest one at a steady 30 per second; otherwise Tumon Camera would think the feeder had stopped.
             bool changed = false;
-            hr = capture.Update(&changed);
-            const std::vector<uint8_t>& picture = capture.Picture();
+            hr = isNetwork ? network.Update(&changed) : capture.Update(&changed);
+            const std::vector<uint8_t>& picture = isNetwork ? network.Picture() : capture.Picture();
+            if (isNetwork && SUCCEEDED(hr) && !picture.empty() && !announced) {
+                announced = true;
+                enter(FeederState::Streaming);
+            }
             if (SUCCEEDED(hr) && !picture.empty()) {
                 if (channel.IsOpen() && channel.Write(picture.data(), ScreenCapture::kWidth, ScreenCapture::kHeight, ScreenCapture::kWidth * 2)) {
                     ++status.sent;
@@ -459,7 +471,8 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
         }
 
         const ULONGLONG now = GetTickCount64();
-        if (now - lastReport >= 2000) {
+        // Never report "streaming" for a network camera that has not delivered a picture yet.
+        if (now - lastReport >= 2000 && (!isNetwork || announced)) {
             status.picturesPerSecond =
                 static_cast<double>(status.sent - sentAtLastReport) * 1000.0 / static_cast<double>(now - lastReport);
             sentAtLastReport = status.sent;

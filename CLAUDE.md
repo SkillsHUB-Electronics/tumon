@@ -40,13 +40,15 @@ Key facts that are easy to miss:
   verified on the author's PC, unsigned). **v0.1.0 and v0.2.0 are published as GitHub pre-releases** (2026-11-28,
   each with the maintainer's explicit approval; every later release needs their approval again). The published 0.2.0
   installer file had not been install-tested when it was published (see the CHANGELOG). CI
-  (`.github/workflows/ci.yml`) builds on Windows and runs all five CTest tests. Built: camera source DLL, tools, app,
+  (`.github/workflows/ci.yml`) builds on Windows and runs the CTest tests (seven in the working tree). Built: camera source DLL, tools, app,
   installer. The app has a preview (not yet released): it holds the camera
   open only while Start is on, the window is visible and *Show preview* is ticked. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
   tables in `cpp/app/strings.h` (English and Bahasa Indonesia).
 - **Sources (not yet released):** camera, screen or window ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)
   lists the privacy rules: never share by itself, switching or a closed window stops sending, titles not saved).
-  RTSP is wanted next and needs its own ADR. Other programs and AI will later **control** Tumon (like `tapisctl`),
+  Network (RTSP) cameras use FFmpeg 9.1 LGPL DLLs ([ADR 0004](docs/decisions/0004-rtsp-with-ffmpeg.md); build recipe in
+  `packaging/ffmpeg`, built to `%USERPROFILE%\deps\tumon-ffmpeg`, set `TUMON_FFMPEG_DIR`; releases must attach FFmpeg's
+  source). Tested only with `tools/rtsp_test_server.py`, not yet with the maintainer's Tapo camera. Other programs and AI will later **control** Tumon (like `tapisctl`),
   not send pictures (maintainer's decision, 2026-11-29).
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
   `assets/idle`, prepared by `tools/make_idle.py` (the spinner position constants there and in `idle_screen.cpp` must

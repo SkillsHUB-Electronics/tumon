@@ -8,6 +8,12 @@ All notable changes to Tumon are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Network (RTSP) cameras**, such as an IP or CCTV camera, with FFmpeg 9.1 built as LGPL DLLs
+  ([ADR 0004](docs/decisions/0004-rtsp-with-ffmpeg.md)). A *Network camera settings* dialog takes the address, user name
+  and password (stored encrypted); `tumon_feeder --rtsp` does the same from a console. Tested only against the local
+  test camera `tools/rtsp_test_server.py` (right password, wrong password, nothing listening). **Not yet tested with a
+  real camera or in TeamTalk.** First picture after about 3 seconds in that test.
+- CI now builds FFmpeg from the pinned recipe (cached). Not yet run on GitHub.
 - **Share a screen or a window.** The source list now offers cameras, screens and open windows (a browser, a
   presentation), captured with Windows.Graphics.Capture and sent as Tumon Camera at 1280x720
   ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)). A screen or window is shared only after pressing

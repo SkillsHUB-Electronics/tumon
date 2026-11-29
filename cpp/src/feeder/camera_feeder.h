@@ -23,13 +23,14 @@ std::vector<std::wstring> ListSourceCameras();
 // True if Windows lists a camera called "Tumon Camera" (the virtual camera is installed).
 bool IsTumonCameraInstalled();
 
-enum class SourceKind { Camera, Screen, Window };
+enum class SourceKind { Camera, Screen, Window, Network };
 
 struct FeederOptions {
     SourceKind kind = SourceKind::Camera;
     HMONITOR monitor = nullptr;  // for SourceKind::Screen (see screen_capture.h)
     HWND window = nullptr;       // for SourceKind::Window
-    // Camera: its name, or part of it, as returned by ListSourceCameras(). Screen or window: a name to show.
+    std::string url;             // for SourceKind::Network: RTSP address, may hold the password (never logged)
+    // Camera: its name, or part of it, as returned by ListSourceCameras(). Otherwise: a name to show.
     std::wstring camera;
     UINT32 width = 1280;
     UINT32 height = 720;

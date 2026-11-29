@@ -28,6 +28,14 @@
   video size and bitrate in TeamTalk.
 - No sound: Tumon sends pictures only.
 
+## Network (RTSP) camera does not connect (next version)
+
+- Use the camera's own account, not the maker's cloud login. TP-Link Tapo: create it in the Tapo app under the camera's
+  *Advanced Settings › Camera Account*; the address is `rtsp://CAMERA-IP:554/stream1` (or `stream2`, lighter).
+- The PC and the camera must be on the same network. Battery-powered cameras often have no RTSP.
+- The address must not contain the user name or password; type them in their boxes.
+- Allow a few seconds for the first picture.
+
 ## The picture is delayed or choppy
 
 - Lower the resolution or frame rate in Tumon. TeamTalk sends small video anyway.

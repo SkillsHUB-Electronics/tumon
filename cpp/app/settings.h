@@ -10,6 +10,10 @@ struct Settings {
     // The chosen screen (its device name), empty when a camera is chosen. A chosen window is never remembered:
     // window titles can hold private things.
     std::wstring screen;
+    bool useNetwork = false;         // the network camera is the chosen source
+    std::wstring networkAddress;     // rtsp://host:port/path, without credentials
+    std::wstring networkUser;
+    std::wstring networkPassword;    // stored encrypted (DPAPI, this Windows user only)
     bool startSendingOnOpen = false;     // press Start automatically
     std::wstring language = L"auto";     // "auto", "en" or "id"
     bool trayHintShown = false;          // the "still running" balloon was shown once

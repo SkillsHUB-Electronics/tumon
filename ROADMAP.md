@@ -72,7 +72,8 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
 - [ ] Say in text whether anyone is in the picture, for users who cannot see the preview.
 - [ ] Screen and window sources: built, checked with a test window, and a chosen source shows in the preview (user
   report). Still: see it in TeamTalk, check readability, CPU use and screen-reader use of the source list.
-- [ ] RTSP camera source: choose a library and licence, store passwords safely, update the privacy policy (new ADR).
+- [ ] RTSP camera source: built with FFmpeg and checked against a local test camera. Still: a real Tapo camera, TeamTalk,
+  delay and CPU use, reconnecting after the camera or Wi-Fi drops, H.265, and attaching FFmpeg's source to the release.
 - [x] Fallback picture when no source is active: the Tumon artwork with a turning circle (automated tests; seen in
   TeamTalk on the build PC, user report; part of 0.2.0).
 - [ ] Installer (Inno Setup): registers and unregisters the camera cleanly; code-signed.

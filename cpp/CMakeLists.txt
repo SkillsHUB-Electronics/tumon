@@ -13,6 +13,18 @@ add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/W4> $<$<COMPILE_LANGUAGE:CXX>:/permissive-> $<$<COMPILE_LANGUAGE:CXX>:/EHsc>
                     $<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus> $<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
 
+# --- FFmpeg for network (RTSP) cameras: optional ---------------------------------------------------
+# Build it with packaging/ffmpeg (vcpkg), then pass -DTUMON_FFMPEG_DIR=<...>/installed/x64-windows-tumon.
+set(TUMON_FFMPEG_DIR "$ENV{TUMON_FFMPEG_DIR}" CACHE PATH "FFmpeg (LGPL, DLLs) for RTSP cameras")
+set(TUMON_RTSP OFF)
+if(TUMON_FFMPEG_DIR AND EXISTS "${TUMON_FFMPEG_DIR}/include/libavformat/avformat.h")
+    set(TUMON_RTSP ON)
+    file(GLOB TUMON_FFMPEG_DLLS "${TUMON_FFMPEG_DIR}/bin/*.dll")
+    message(STATUS "RTSP cameras: on (FFmpeg in ${TUMON_FFMPEG_DIR})")
+else()
+    message(STATUS "RTSP cameras: off (set TUMON_FFMPEG_DIR to build them)")
+endif()
+
 # --- the media source DLL (what the Frame Server loads) ---------------------------------------------
 add_library(tumon_source SHARED
     src/channel/frame_channel.cpp
@@ -37,8 +49,23 @@ target_link_libraries(tumon_vcam_ctl PRIVATE mfplat mf mfuuid mfsensorgroup ole3
 
 # The feeder engine, shared by the app and the console tool.
 add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/feeder/screen_capture.cpp src/feeder/bgra_fit.cpp
+            src/feeder/rtsp_source.cpp src/feeder/rtsp_url.cpp
             src/source/frame_generator.cpp src/channel/frame_channel.cpp)
 target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32 user32 d3d11 dwmapi windowsapp)
+if(TUMON_RTSP)
+    target_compile_definitions(tumon_feeder_core PUBLIC TUMON_WITH_RTSP)
+    target_include_directories(tumon_feeder_core PRIVATE "${TUMON_FFMPEG_DIR}/include")
+    foreach(lib avformat avcodec avutil swscale)
+        target_link_libraries(tumon_feeder_core PUBLIC "${TUMON_FFMPEG_DIR}/lib/${lib}.lib")
+    endforeach()
+    # The programs need the FFmpeg DLLs beside them.
+    add_custom_target(tumon_ffmpeg_dlls ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/$<CONFIG>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TUMON_FFMPEG_DLLS} "${CMAKE_BINARY_DIR}/$<CONFIG>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${TUMON_FFMPEG_DIR}/share/ffmpeg/copyright"
+                "${CMAKE_BINARY_DIR}/$<CONFIG>/FFmpeg-LICENSE.txt"
+        VERBATIM)
+endif()
 
 add_executable(tumon_feeder tools/feeder.cpp)
 target_link_libraries(tumon_feeder PRIVATE tumon_feeder_core)
@@ -47,9 +74,13 @@ target_link_libraries(tumon_feeder PRIVATE tumon_feeder_core)
 add_executable(tumon_capture_test tools/capture_test.cpp)
 target_link_libraries(tumon_capture_test PRIVATE tumon_feeder_core gdi32)
 
+# Reads an RTSP address and checks the pictures (used with tools/rtsp_test_server.py). Run by hand.
+add_executable(tumon_rtsp_test tools/rtsp_test.cpp)
+target_link_libraries(tumon_rtsp_test PRIVATE tumon_feeder_core)
+
 # --- the app ----------------------------------------------------------------------------------------
 add_executable(tumon WIN32 app/main.cpp app/settings.cpp app/tumon.rc src/source/yuy2_scaler.cpp)
-target_link_libraries(tumon PRIVATE tumon_feeder_core comctl32 shell32 uiautomationcore oleaut32 user32 gdi32)
+target_link_libraries(tumon PRIVATE tumon_feeder_core comctl32 shell32 uiautomationcore oleaut32 user32 gdi32 crypt32)
 # The manifest is embedded by tumon.rc, so the linker must not add its own.
 set_target_properties(tumon PROPERTIES OUTPUT_NAME "Tumon" LINK_FLAGS "/MANIFEST:NO")
 
@@ -64,6 +95,9 @@ add_dependencies(tumon_selftest tumon_source)
 enable_testing()
 add_executable(test_frame_generator tests/test_frame_generator.cpp src/source/frame_generator.cpp)
 add_test(NAME frame_generator COMMAND test_frame_generator)
+
+add_executable(test_rtsp_url tests/test_rtsp_url.cpp src/feeder/rtsp_url.cpp)
+add_test(NAME rtsp_url COMMAND test_rtsp_url)
 
 add_executable(test_bgra_fit tests/test_bgra_fit.cpp src/feeder/bgra_fit.cpp)
 add_test(NAME bgra_fit COMMAND test_bgra_fit)

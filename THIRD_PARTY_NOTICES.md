@@ -1,6 +1,6 @@
 # Third-party notices
 
-Tumon currently bundles **no third-party code**.
+What Tumon ships from others, and what it only learned from.
 
 ## Reference only (not copied)
 
@@ -10,8 +10,13 @@ Tumon currently bundles **no third-party code**.
 
 ## Bundled or adapted
 
-*None yet.* Candidate libraries (for example a video decoder for phone streams, or a UI toolkit) will be
-listed here with name, version, license and copyright before they are released.
+**Releases up to 0.2.0 bundle nothing.** From the next release:
+
+| Component | Version | License | How it is used |
+|---|---|---|---|
+| [FFmpeg](https://ffmpeg.org) (`avutil-61.dll`, `avcodec-63.dll`, `avformat-63.dll`, `swscale-10.dll`) | 9.1 | LGPL 2.1 or later | Reads network (RTSP) cameras. Linked dynamically; the DLLs can be replaced. Built without GPL or non-free parts from the recipe in [packaging/ffmpeg](packaging/ffmpeg/vcpkg.json). The license text is installed as `FFmpeg-LICENSE.txt`; the exact source (FFmpeg archive, build patches, recipe) is offered with each release that ships the DLLs. |
+
+Copyright in FFmpeg belongs to its authors; Tumon is not affiliated with the FFmpeg project.
 
 ## Trademarks
 

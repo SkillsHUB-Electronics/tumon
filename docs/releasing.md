@@ -23,6 +23,17 @@ The version is written in `cpp/CMakeLists.txt`, `cpp/app/resource.h`, `cpp/app/a
 `packaging/windows/installer.iss`: change them together. Also update the version named in the bug-report form,
 `SECURITY.md` and `PRIVACY.md`.
 
+## FFmpeg duties (releases that ship the FFmpeg DLLs)
+
+Build with `TUMON_FFMPEG_DIR` set, and attach to the same GitHub release, besides the installer:
+
+1. the FFmpeg source archive of the exact version (tag `n9.1` of `FFmpeg/FFmpeg`, as named in vcpkg's port);
+2. vcpkg's `ports/ffmpeg` folder at the baseline in `packaging/ffmpeg/vcpkg.json` (its patches and build script);
+3. our `packaging/ffmpeg` folder (recipe and triplet).
+
+Say in the release notes that FFmpeg (LGPL 2.1 or later) is included and where its source is. Check that the DLLs still
+report LGPL with no `--enable-gpl` or `--enable-nonfree` ([ADR 0004](decisions/0004-rtsp-with-ffmpeg.md)).
+
 ## Checklist for the first release
 
 - Install on a Windows 11 PC that never had Tumon; start Tumon; choose a camera; see it in TeamTalk.
