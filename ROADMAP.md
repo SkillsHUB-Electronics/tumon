@@ -70,8 +70,8 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
   ticked) and the live picture shows (user report). Still to check: the camera light goes off when the window is
   hidden or minimized, preview and TeamTalk together, CPU use.
 - [ ] Say in text whether anyone is in the picture, for users who cannot see the preview.
-- [ ] Screen and window sources: built, checked with a test window, and a chosen source shows in the preview (user
-  report). Still: see it in TeamTalk, check readability, CPU use and screen-reader use of the source list.
+- [ ] Screen and window sources: built, checked with a test window; a chosen source shows in the preview and in
+  TeamTalk (user reports). Still: check readability, CPU use and screen-reader use of the source list.
 - [ ] RTSP camera source: built with FFmpeg and checked against a local test camera. Still: a real Tapo camera, TeamTalk,
   delay and CPU use, reconnecting after the camera or Wi-Fi drops, H.265, and attaching FFmpeg's source to the release.
 - [x] Fallback picture when no source is active: the Tumon artwork with a turning circle (automated tests; seen in

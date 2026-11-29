@@ -10,7 +10,7 @@ What Tumon ships from others, and what it only learned from.
 
 ## Bundled or adapted
 
-**Releases up to 0.2.0 bundle nothing.** From the next release:
+**Releases up to 0.2.0 bundle nothing.** From 0.3.0:
 
 | Component | Version | License | How it is used |
 |---|---|---|---|

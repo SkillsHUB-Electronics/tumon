@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Tumon takes the picture from your laptop camera or webcam and presents it as a camera called
+  Tumon takes the picture from your laptop camera, a screen, a window or a network camera and presents it as a camera called
   <i>Tumon Camera</i>. <b>TeamTalk 5</b> lists it and fills in its resolution list, so there is no
   "custom video format" to type.<br>
   <i>By SkillsHUB Electronics. Sister project of <a href="https://github.com/SkillsHUB-Electronics/tapis">Tapis</a>, the microphone noise filter.</i>
@@ -32,8 +32,8 @@
 </p>
 
 > **Early preview.** Tried on one Windows 11 PC with TeamTalk 5.23 and its built-in camera. The installer is **not
-> code-signed**. Read the [known limitations](docs/release-notes/v0.2.0.md#known-limitations) first.
-> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.2.0.md#bahasa-indonesia).
+> code-signed**. Read the [known limitations](docs/release-notes/v0.3.0.md#known-limitations) first.
+> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.3.0.md#bahasa-indonesia).
 
 <p align="center">
   <a href="#a-tour">A tour</a> ·
@@ -51,7 +51,7 @@
 
 <table>
 <tr>
-<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a video source list showing Surface Camera Front, a Refresh list button, a large Start button, a Network camera settings button, a status box that says Stopped, two start-up check boxes, TeamTalk setup instructions, a language list and an Exit button; on the right a preview area saying Press Start to see the picture, with a Show preview check box" width="100%"><p align="center"><sub><b>The app.</b> Choose a source, press Start. The TeamTalk settings to pick are written in the window, where a screen reader can read them. The preview, screen and window sharing and network cameras are in the next version, not yet in 0.2.0.</sub></p></td>
+<td width="42%" valign="top"><img src="docs/images/app.png" alt="The Tumon window: a video source list showing Surface Camera Front, a Refresh list button, a large Start button, a Network camera settings button, a status box that says Stopped, two start-up check boxes, TeamTalk setup instructions, a language list and an Exit button; on the right a preview area saying Press Start to see the picture, with a Show preview check box" width="100%"><p align="center"><sub><b>The app.</b> Choose a source, press Start. The TeamTalk settings to pick are written in the window, where a screen reader can read them.</sub></p></td>
 <td width="58%" valign="top"><img src="docs/images/camera-idle.png" alt="The picture Tumon Camera shows with no source: the Tumon logo and the words Virtual Camera on a light blue background, with a turning circle underneath" width="100%"><p align="center"><sub><b>No source yet.</b> The logo with a turning circle, so the other side can tell the video is alive.</sub></p></td>
 </tr>
 </table>
@@ -69,20 +69,20 @@ Tumon is a real Windows camera that offers YUY2 and converts what your camera gi
 in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision is
 [ADR 0001](docs/decisions/0001-media-foundation-virtual-camera.md).
 
-- **Camera on only while needed.** Your real camera opens when a program uses Tumon Camera and closes afterwards. In the
-  next version the app can also show a preview, which turns the camera on while its window is visible.
+- **Camera on only while needed.** Your real camera opens when a program uses Tumon Camera and closes afterwards. The app's
+  preview also turns the camera on, while Start is on and the window is visible.
 - **Built for keyboard and screen readers.** Standard Windows controls, in English and Bahasa Indonesia.
-- **Local.** Tumon itself sends nothing over the network. MIT-licensed source.
+- **Local.** Tumon sends nothing off your PC by itself; it only connects to a network camera you set up.
+  MIT-licensed source.
 
 ## What works today
 
 | Area | Highlights |
 |---|---|
 | **Virtual camera** | "Tumon Camera" as a permanent Windows camera; YUY2, NV12, RGB32 and I420 at 320x240, 640x480 and 1280x720, 30 fps |
-| **Sources** | A laptop camera (USB webcams are not yet tested) |
+| **Sources** | A laptop camera (USB webcams are not yet tested), a screen, an application window, or a network (RTSP) camera (not yet tried with a real one) |
 | **Picture** | Fitted into the chosen size without stretching |
-| **Next version** | Preview in the app window; share a screen or an application window; network (RTSP) cameras (not yet in a release) |
-| **App** | Camera list, Start and Stop, tray icon, start sending on open, open at sign-in |
+| **App** | Source list, preview, Start and Stop, tray icon, start sending on open, open at sign-in |
 | **Interface** | English and Bahasa Indonesia; not yet tried by a screen-reader user |
 | **TeamTalk** | Listed by TeamTalk 5.23, resolution list filled, video received by a second PC |
 
@@ -93,7 +93,7 @@ Details for each release are in the [changelog](CHANGELOG.md); what comes next i
 1. Download **`Tumon-Setup-<version>.exe`** from the [releases page](https://github.com/SkillsHUB-Electronics/tumon/releases).
 2. Run it (administrator). The preview is not code-signed, so Windows SmartScreen may warn: compare the file's
    SHA-256 with the one on the release page, then choose *More info* and *Run anyway*.
-3. Open **Tumon**, choose your camera, press **Start**.
+3. Open **Tumon**, choose a source, press **Start**.
 4. In TeamTalk, *Preferences › Video Capture*: device **Tumon Camera**, **640x480, FPS 30**, image format **YUY2**.
    Then turn on video transmission.
 
@@ -147,7 +147,7 @@ problems privately as described in [SECURITY.md](SECURITY.md). Everyone taking p
 
 ## License, privacy and credits
 
-Tumon's source code is under the [MIT License](LICENSE). The next version ships FFmpeg (LGPL 2.1 or later) as separate DLLs. Copyright (c) 2026 SkillsHUB Electronics. The camera follows
+Tumon's source code is under the [MIT License](LICENSE). Releases from 0.3.0 include FFmpeg (LGPL 2.1 or later) as separate DLLs. Copyright (c) 2026 SkillsHUB Electronics. The camera follows
 the pattern shown by Simon Mourier's MIT-licensed VCamSample; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The [privacy policy](PRIVACY.md) explains what happens to your video.
 

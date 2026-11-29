@@ -31,6 +31,9 @@ Build with `TUMON_FFMPEG_DIR` set, and attach to the same GitHub release, beside
 2. vcpkg's `ports/ffmpeg` folder at the baseline in `packaging/ffmpeg/vcpkg.json` (its patches and build script);
 3. our `packaging/ffmpeg` folder (recipe and triplet).
 
+The source archive is `https://github.com/FFmpeg/FFmpeg/archive/n9.1.tar.gz`; its SHA-512 must equal the one in
+vcpkg's `ports/ffmpeg/portfile.cmake`. Keep the attachments outside the repository.
+
 Say in the release notes that FFmpeg (LGPL 2.1 or later) is included and where its source is. Check that the DLLs still
 report LGPL with no `--enable-gpl` or `--enable-nonfree` ([ADR 0004](decisions/0004-rtsp-with-ffmpeg.md)).
 
