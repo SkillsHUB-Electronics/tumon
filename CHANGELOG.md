@@ -10,6 +10,8 @@ All notable changes to Tumon are listed here. The format follows
 ### Changed
 - README header in the style of Tapis: the logo with a transparent background is the heading, with a white wordmark on
   dark pages. `tools/make_logo.py` makes both pictures.
+- A 1280 x 640 social preview card (`assets/logo/social-preview.png`), made by the same script, to upload under the
+  repository's *Settings > Social preview*.
 
 ### Verified
 - `v0.5.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
