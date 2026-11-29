@@ -49,10 +49,11 @@ void CheckLanguage(const char* language, const tumon::Strings& t) {
         page("Video", {t.showPreview});
         page("Presentation", {t.insetEnable, t.insetCameraLabel});
         page("Guide", {t.troubleButton});
-        page("Settings", {t.languageLabel, t.autoStart, t.runAtLogin, t.exitButton});
+        page("Settings", {t.languageLabel, t.autoStart, t.runAtLogin, t.checkUpdates, t.checkNow, t.exitButton});
         page("About", {t.aboutLabel, t.releasesButton, t.privacyButton, t.noticesButton});
     }
     CheckPage(language, "network dialog", {t.networkAddress, t.networkUser, t.networkPassword});
+    CheckPage(language, "update dialog", {t.updateDownload, t.updateSkip, t.updateLater});
 }
 
 }  // namespace

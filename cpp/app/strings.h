@@ -103,6 +103,19 @@ struct Strings {
     const wchar_t* insetShown;  // %s corner
     const wchar_t* insetProblem;
     const wchar_t* insetGuide;
+
+    const wchar_t* groupUpdates;
+    const wchar_t* checkUpdates;
+    const wchar_t* checkUpdatesNote;
+    const wchar_t* checkNow;
+    const wchar_t* updateChecking;
+    const wchar_t* updateNone;       // %1 this version
+    const wchar_t* updateFailed;
+    const wchar_t* updateTitle;
+    const wchar_t* updateText;       // %1 new version, %2 this version
+    const wchar_t* updateDownload;
+    const wchar_t* updateSkip;
+    const wchar_t* updateLater;
 };
 
 inline const Strings kEnglish = {
@@ -214,6 +227,19 @@ inline const Strings kEnglish = {
     L" Your camera is in the %s corner.",
     L" The small camera cannot be used, so only the main picture is sent.",
     L"Camera",
+
+    L"Updates",
+    L"Check for &updates when Tumon opens",
+    L"Off unless you turn it on. Checking asks github.com for the newest release; nothing is downloaded by itself.",
+    L"Chec&k now",
+    L"Checking for a newer version...",
+    L"Tumon %1 is the newest version.",
+    L"Could not check for updates. Check your internet connection and try again.",
+    L"Tumon update",
+    L"Tumon %1 is available. You have %2.",
+    L"&Download",
+    L"&Skip this version",
+    L"&Later",
 };
 
 inline const Strings kIndonesian = {
@@ -325,6 +351,19 @@ inline const Strings kIndonesian = {
     L" Kamera Anda ada di pojok %s.",
     L" Kamera kecil tidak dapat dipakai, jadi hanya gambar utama yang dikirim.",
     L"Kamera",
+
+    L"Pembaruan",
+    L"&Periksa pembaruan saat Tumon dibuka",
+    L"Mati kecuali Anda nyalakan. Pemeriksaan menanyakan rilis terbaru ke github.com; tidak ada yang diunduh sendiri.",
+    L"Periksa sekaran&g",
+    L"Memeriksa versi yang lebih baru...",
+    L"Tumon %1 adalah versi terbaru.",
+    L"Pembaruan tidak dapat diperiksa. Periksa sambungan internet lalu coba lagi.",
+    L"Pembaruan Tumon",
+    L"Tumon %1 tersedia. Anda memakai %2.",
+    L"&Unduh",
+    L"&Lewati versi ini",
+    L"&Nanti saja",
 };
 
 }  // namespace tumon

@@ -38,6 +38,7 @@
 #include "resource.h"
 #include "text_scale.h"
 #include "theme.h"
+#include "update_check.h"
 #include "widgets.h"
 
 namespace tumon::ui {
@@ -48,6 +49,14 @@ constexpr int kVideoTab = 0;
 constexpr int kPresentationTab = 1;
 constexpr int kSettingsTab = 3;
 constexpr int kTabs = 5;
+
+// This build's version; TUMON_PRETEND_VERSION ("X.Y.Z") replaces it to try the update notice.
+Version ThisVersion() {
+    Version version{};
+    const QByteArray pretend = qgetenv("TUMON_PRETEND_VERSION");
+    if (!ParseVersion(pretend.toStdString(), &version)) ParseVersion(TUMON_VERSION_STRING, &version);
+    return version;
+}
 const char* kRepository = "https://github.com/SkillsHUB-Electronics/tumon";
 
 // strings.h marks shortcuts with "&" and breaks lines with "\r\n"; Qt understands the first and wants "\n".
@@ -106,7 +115,7 @@ MainWindow::MainWindow(const Settings& settings) : settings_(settings) {
     Retranslate();
     FitTextSize();
     const QSize room = screen()->availableGeometry().size() - QSize(16, 48);
-    resize((QSizeF(800, 640) * TextScale()).toSize().boundedTo(room));
+    resize((QSizeF(800, 690) * TextScale()).toSize().boundedTo(room));
     winId();  // the native window exists even when starting hidden, so a second start can reach it
     // Follow Windows when it switches between light and dark.
     connect(qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
@@ -135,6 +144,7 @@ void MainWindow::FitTextSize() {
 MainWindow::~MainWindow() {
     sending_ = false;
     feeder_.Stop();  // before the widgets the callbacks use are gone
+    if (updateThread_.joinable()) updateThread_.join();  // it gives up after a few seconds
 }
 
 // ------------------------------------------------------------------------------------------ building
@@ -464,6 +474,30 @@ QWidget* MainWindow::BuildSettingsPage() {
     layout->addWidget(autoStart_);
     layout->addWidget(runAtLogin_);
     layout->addWidget(closeNote_);
+    layout->addSpacing(8);
+    updates_ = Heading();
+    checkUpdates_ = new QCheckBox;
+    checkUpdates_->setChecked(settings_.checkUpdates);
+    updateNote_ = new QLabel;
+    updateNote_->setObjectName("muted");
+    updateNote_->setWordWrap(true);
+    checkNow_ = new QPushButton;
+    updateResult_ = Readable();
+    updateResult_->setVisible(false);
+    auto* checkRow = new QHBoxLayout;
+    checkRow->addWidget(checkUpdates_);
+    checkRow->addSpacing(16);
+    checkRow->addWidget(checkNow_);
+    checkRow->addStretch(1);
+    layout->addWidget(updates_);
+    layout->addLayout(checkRow);
+    layout->addWidget(updateNote_);
+    layout->addWidget(updateResult_);
+    connect(checkUpdates_, &QCheckBox::toggled, this, [this](bool on) {
+        settings_.checkUpdates = on;
+        SaveSettings(settings_);
+    });
+    connect(checkNow_, &QPushButton::clicked, this, [this] { CheckForUpdates(true); });
     layout->addStretch(1);
     layout->addWidget(exit_, 0, Qt::AlignLeft);
 
@@ -631,6 +665,12 @@ void MainWindow::Retranslate() {
     runAtLogin_->setText(T(t.runAtLogin));
     closeNote_->setText(T(t.closeNote));
     exit_->setText(T(t.exitButton));
+    updates_->setText(T(t.groupUpdates));
+    checkUpdates_->setText(T(t.checkUpdates));
+    updateNote_->setText(T(t.checkUpdatesNote));
+    checkUpdates_->setAccessibleDescription(T(t.checkUpdatesNote));
+    checkNow_->setText(T(t.checkNow));
+    updateResult_->setVisible(false);  // it was in the other language
 
     wchar_t version[600];
     swprintf_s(version, t.aboutText, TUMON_VERSION_STRING);
@@ -645,6 +685,85 @@ void MainWindow::Retranslate() {
     for (int i = 0; i < 3; ++i) link_[i]->setText(T(links[i]));
     ShowStatus(false);
     UpdatePreview();
+}
+
+// ------------------------------------------------------------------------------------------ updates
+
+void MainWindow::AutoCheckUpdates() {
+    if (settings_.checkUpdates) CheckForUpdates(false);
+}
+
+void MainWindow::CheckForUpdates(bool asked) {
+    if (updateBusy_) return;
+    if (updateThread_.joinable()) updateThread_.join();
+    updateBusy_ = true;
+    if (asked) {
+        updateResult_->setText(T(text_->updateChecking));
+        updateResult_->setAccessibleName(updateResult_->text());
+        updateResult_->setVisible(true);
+    }
+    updateThread_ = std::thread([this, asked] {
+        Version latest{};
+        const bool ok = FetchLatestVersion(&latest);
+        // The destructor waits for this thread, so the window is still there; the queued call is dropped if it goes.
+        QMetaObject::invokeMethod(this, [this, asked, ok, latest] { UpdateChecked(asked, ok, latest); },
+                                  Qt::QueuedConnection);
+    });
+}
+
+void MainWindow::UpdateChecked(bool asked, bool ok, const Version& latest) {
+    updateBusy_ = false;
+    const Version current = ThisVersion();
+    const bool newer = ok && IsNewer(latest, current);
+    if (asked) {
+        // Said where the button is. A newer version also opens the notice, even one skipped before.
+        const QString result = !ok     ? T(text_->updateFailed)
+                               : newer ? T(text_->updateText).arg(QString::fromStdString(ToString(latest)),
+                                                                  QString::fromStdString(ToString(current)))
+                                       : T(text_->updateNone).arg(QString::fromStdString(ToString(current)));
+        updateResult_->setText(result);
+        updateResult_->setAccessibleName(result);
+        updateResult_->setVisible(true);
+        QAccessibleAnnouncementEvent event(this, result);
+        QAccessible::updateAccessibility(&event);
+    }
+    if (!newer) return;
+    if (!asked && QString::fromStdString(ToString(latest)).toStdWString() == settings_.skippedVersion) return;
+    newVersion_ = latest;
+    updatePending_ = true;
+    if (isVisible() && !isMinimized()) {
+        ShowUpdateNotice();
+    } else if (tray_) {  // started hidden: say it in the notification area, and ask when the window is opened
+        tray_->showMessage(Plain(text_->updateTitle),
+                           Plain(text_->updateText).arg(QString::fromStdString(ToString(latest)),
+                                                        QString::fromStdString(ToString(current))),
+                           QSystemTrayIcon::Information);
+    }
+}
+
+void MainWindow::ShowUpdateNotice() {
+    if (!updatePending_ || QApplication::activeModalWidget()) return;
+    updatePending_ = false;
+    const QString latest = QString::fromStdString(ToString(newVersion_));
+    auto* box = new QMessageBox(QMessageBox::Information, Plain(text_->updateTitle),
+                                T(text_->updateText).arg(latest, QString::fromStdString(ToString(ThisVersion()))),
+                                QMessageBox::NoButton, this);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    QPushButton* download = box->addButton(T(text_->updateDownload), QMessageBox::AcceptRole);
+    QPushButton* skip = box->addButton(T(text_->updateSkip), QMessageBox::DestructiveRole);
+    QPushButton* later = box->addButton(T(text_->updateLater), QMessageBox::RejectRole);
+    box->setDefaultButton(download);
+    box->setEscapeButton(later);
+    const std::wstring page = ReleasePage(newVersion_);
+    connect(box, &QMessageBox::finished, this, [this, box, download, skip, latest, page] {
+        if (box->clickedButton() == download) {
+            QDesktopServices::openUrl(QUrl(QString::fromStdWString(page)));
+        } else if (box->clickedButton() == skip) {
+            settings_.skippedVersion = latest.toStdWString();
+            SaveSettings(settings_);
+        }
+    });
+    box->open();  // does not stop sending or the rest of the program
 }
 
 // ------------------------------------------------------------------------------------------ sources
@@ -1084,6 +1203,7 @@ void MainWindow::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     QTimer::singleShot(0, this, [this] { UpdatePreview(); });
     combo_->setFocus();  // the tabs come first in the Tab order, but the source is what people change
+    if (updatePending_) QTimer::singleShot(0, this, [this] { ShowUpdateNotice(); });
 }
 void MainWindow::hideEvent(QHideEvent* event) {
     QWidget::hideEvent(event);

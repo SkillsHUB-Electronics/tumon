@@ -73,7 +73,8 @@ in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision i
 - **Camera on only while needed.** Your real camera opens when a program uses Tumon Camera and closes afterwards. The app's
   preview also turns the camera on, while Start is on and the window is visible.
 - **Built for keyboard and screen readers.** Standard widgets, keyboard shortcuts, in English and Bahasa Indonesia.
-- **Local.** Tumon sends nothing off your PC by itself; it only connects to a network camera you set up.
+- **Local.** Tumon sends nothing off your PC by itself; it only connects to a network camera you set up, and, if you
+  turn it on, asks GitHub whether a newer version exists.
   MIT-licensed source.
 
 ## What works today

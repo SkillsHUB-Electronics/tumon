@@ -48,6 +48,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR commandLin
         tumon::ui::MainWindow window(tumon::LoadSettings());
         if (!startHidden) window.show();
         window.AutoStart();
+        window.AutoCheckUpdates();
         result = QApplication::exec();
     }
     MFShutdown();

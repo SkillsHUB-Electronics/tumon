@@ -7,6 +7,12 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Update notice** (*Settings › Updates*, off by default): when Tumon opens it asks GitHub for the newest release and,
+  if it is newer, offers *Download* (opens the release page), *Skip this version* or *Later*. *Check now* does the same
+  on demand. Nothing is downloaded or installed by itself; pre-releases are not offered. Uses Windows' own HTTPS
+  (WinHTTP). New test `version_compare`.
+
 ### Verified
 - `v0.5.1` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the

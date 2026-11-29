@@ -1,6 +1,7 @@
 # Privacy
 
-*For Tumon 0.5.1, which sends nothing off the PC by itself (it can connect to a network camera you set up, below). This page is updated before any version that
+*For Tumon 0.5.1, which sends nothing off the PC by itself (it can connect to a network camera you set up, and can check for updates if
+you turn that on, both below). This page is updated before any version that
 sends data anywhere.*
 
 - **Video is processed on your PC.** Frames from your cameras are passed from the Tumon app to the virtual
@@ -24,6 +25,10 @@ sends data anywhere.*
   your network to the address you typed and receives that camera's video. Nothing goes to a server of ours. The
   address and user name are stored in your Windows user's registry and the password is stored there encrypted with
   Windows data protection. Plain RTSP is not encrypted on the network.
+- **Update check (next version, off unless you turn it on).** With *Check for updates when Tumon opens* ticked, or
+  when you press *Check now*, Tumon asks `api.github.com` for the newest Tumon release. The request names only the
+  program (`Tumon`); like any web request it shows GitHub your IP address, and GitHub's own privacy terms apply.
+  Nothing is downloaded or installed by itself: *Download* opens the release page in your browser.
 - **No accounts, no analytics, no advertising identifiers.**
 - **Settings** (chosen camera, whether to start sending when Tumon opens, language) are stored locally for your Windows
   user in the registry. "Open Tumon when I sign in" adds one entry to your user's Run key; unticking it removes it.

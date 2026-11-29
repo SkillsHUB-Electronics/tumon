@@ -96,6 +96,8 @@ Settings LoadSettings() {
     s.insetCamera = ReadString(key, L"InsetCamera", s.insetCamera);
     s.insetCorner = ReadNumber(key, L"InsetCorner", s.insetCorner, 3);
     s.insetSize = ReadNumber(key, L"InsetSize", s.insetSize, 2);
+    s.checkUpdates = ReadBool(key, L"CheckUpdates", s.checkUpdates);
+    s.skippedVersion = ReadString(key, L"SkippedVersion", s.skippedVersion);
     RegCloseKey(key);
     return s;
 }
@@ -118,6 +120,8 @@ void SaveSettings(const Settings& s) {
     WriteString(key, L"InsetCamera", s.insetCamera);
     WriteNumber(key, L"InsetCorner", s.insetCorner);
     WriteNumber(key, L"InsetSize", s.insetSize);
+    WriteBool(key, L"CheckUpdates", s.checkUpdates);
+    WriteString(key, L"SkippedVersion", s.skippedVersion);
     RegCloseKey(key);
 }
 

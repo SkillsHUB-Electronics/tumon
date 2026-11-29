@@ -9,11 +9,13 @@
 #include <atomic>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../src/feeder/camera_feeder.h"
 #include "settings.h"
 #include "strings.h"
+#include "version_compare.h"
 
 class QAction;
 class QButtonGroup;
@@ -43,6 +45,8 @@ public:
 
     // Starts sending if the user asked for that when Tumon opens (cameras and a configured network camera only).
     void AutoStart();
+    // Looks for a newer release if the user turned that on.
+    void AutoCheckUpdates();
     void ShowAndRaise();
 
 protected:
@@ -104,6 +108,11 @@ private:
     void ShowStatus(bool announce);
     void SayStatus(const std::wstring& message);
     void Quit();
+    // `asked` by the Check now button: the result is then said even when there is nothing new.
+    void CheckForUpdates(bool asked);
+    void UpdateChecked(bool asked, bool ok, const Version& latest);
+    // The notice with Download, Skip and Later; waits for the window to be shown.
+    void ShowUpdateNotice();
 
     Settings settings_;
     const Strings* text_ = &kEnglish;
@@ -163,6 +172,15 @@ private:
     QCheckBox* runAtLogin_ = nullptr;
     QLabel* closeNote_ = nullptr;
     QPushButton* exit_ = nullptr;
+    QLabel* updates_ = nullptr;
+    QCheckBox* checkUpdates_ = nullptr;
+    QLabel* updateNote_ = nullptr;
+    QPushButton* checkNow_ = nullptr;
+    QLabel* updateResult_ = nullptr;
+    std::thread updateThread_;
+    bool updateBusy_ = false;
+    bool updatePending_ = false;  // a newer release was found and its notice has not been shown yet
+    Version newVersion_{};
     QLabel* aboutLabel_ = nullptr;
     QPlainTextEdit* about_ = nullptr;
     QPushButton* link_[3] = {};
