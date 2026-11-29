@@ -12,8 +12,6 @@ struct Strings {
     const wchar_t* statusLabel;
     const wchar_t* autoStart;
     const wchar_t* runAtLogin;
-    const wchar_t* helpLabel;
-    const wchar_t* help;
     const wchar_t* languageLabel;
     const wchar_t* languageAuto;
     const wchar_t* exitButton;
@@ -60,19 +58,48 @@ struct Strings {
     const wchar_t* networkBadAddress;
     const wchar_t* statusConnecting;
     const wchar_t* statusNetworkProblem;
+
+    const wchar_t* subtitle;
+    const wchar_t* tabVideo;
+    const wchar_t* tabSettings;
+    const wchar_t* tabAbout;
+    const wchar_t* groupGeneral;
+    const wchar_t* groupBackground;
+    const wchar_t* closeNote;
+    const wchar_t* traySource;
+    const wchar_t* traySettings;
+    const wchar_t* stateStopped;  // one or two words shown after "Status:"
+    const wchar_t* stateReady;
+    const wchar_t* stateSending;
+    const wchar_t* statePreview;
+    const wchar_t* stateProblem;
+    const wchar_t* aboutLabel;
+    const wchar_t* aboutText;    // %hs version
+    const wchar_t* aboutFfmpeg;
+    const wchar_t* aboutKeys;
+    const wchar_t* releasesButton;
+    const wchar_t* privacyButton;
+    const wchar_t* noticesButton;
+    const wchar_t* tabGuide;
+    const wchar_t* stepLabel;  // %d step number
+    const wchar_t* steps[4];
+    const wchar_t* tipsLabel;
+    const wchar_t* tips;
+    const wchar_t* troubleButton;
+    const wchar_t* themeLabel;
+    const wchar_t* themeLight;
+    const wchar_t* themeDark;
+    const wchar_t* themeSystem;
 };
 
 inline const Strings kEnglish = {
-    L"Video sour&ce:",
+    L"Video sour&ce",
     L"&Refresh list",
     L"&Start",
     L"S&top",
     L"S&tatus:",
     L"Start sending when &Tumon opens",
     L"Open Tumon when I sign in to &Windows",
-    L"TeamTalk &setup:",
-    L"In TeamTalk open Preferences, Video Capture.\r\nVideo Capture Device: Tumon Camera.\r\n"
-    L"Video Resolution: 640x480, FPS 30. Image Format: YUY2.\r\nThen turn on video transmission.",
     L"&Language:",
     L"Same as Windows",
     L"E&xit",
@@ -92,7 +119,7 @@ inline const Strings kEnglish = {
     L"Tumon Camera is not installed on this PC. Run the Tumon installer again.",
     L"No video source found. Connect a camera, then choose Refresh list.",
 
-    L"Preview:",
+    L"Preview",
     L"Show pre&view",
     L"Press Start to see the picture.",
     L"Preview is turned off.",
@@ -122,19 +149,55 @@ inline const Strings kEnglish = {
     L"Connecting to the network camera...",
     L"The network camera cannot be reached, or refused the user name or password. Tumon will try again. Check the "
     L"address, the camera account, and that the camera is on the same network.",
+
+    L"Virtual camera for TeamTalk",
+    L"Video",
+    L"Settings",
+    L"About",
+    L"General",
+    L"Background and startup",
+    L"Closing the window hides Tumon in the notification area.",
+    L"Video so&urce",
+    L"Settin&gs...",
+    L"Stopped",
+    L"Ready",
+    L"Sending",
+    L"Preview only",
+    L"Problem",
+    L"A&bout Tumon:",
+    L"Tumon %hs\r\nA virtual camera for Windows 11 that TeamTalk can use.\r\nBy SkillsHUB Electronics. "
+    L"Source code under the MIT License.",
+    L"FFmpeg (LGPL 2.1 or later) is included for network cameras.",
+    L"Keyboard:\r\nAlt with an underlined letter chooses a control.\r\nCtrl+Tab and Ctrl+Shift+Tab change the tab."
+    L"\r\nF5 reloads the list of sources.\r\nEsc hides the window.",
+    L"&Releases page",
+    L"&Privacy policy",
+    L"Third-party &notices",
+    L"Guide",
+    L"Step %d",
+    {L"In TeamTalk open Preferences, then Video Capture.",
+     L"Video Capture Device: Tumon Camera.",
+     L"Video Resolution: 640x480, FPS 30. Image Format: YUY2.",
+     L"Turn on video transmission in TeamTalk, and press Start in Tumon."},
+    L"If Tumon Camera is missing or shows only the logo:",
+    L"Missing from the list: close TeamTalk completely and open it again.\r\n\r\n"
+    L"Cameras were added or removed: choose Tumon Camera again, TeamTalk remembers the position in the list.\r\n\r\n"
+    L"Only the logo is shown: press Start in Tumon and check the status at the bottom.",
+    L"Tr&oubleshooting page",
+    L"Theme:",
+    L"Light",
+    L"Dark",
+    L"System",
 };
 
 inline const Strings kIndonesian = {
-    L"Sumber &video:",
+    L"Sumber &video",
     L"Muat &ulang daftar",
     L"&Mulai",
     L"&Hentikan",
     L"S&tatus:",
     L"Langsung &kirim saat Tumon dibuka",
     L"Buka Tumon saat saya masuk ke &Windows",
-    L"Pengaturan Team&Talk:",
-    L"Di TeamTalk buka Preferences, Video Capture.\r\nVideo Capture Device: Tumon Camera.\r\n"
-    L"Video Resolution: 640x480, FPS 30. Image Format: YUY2.\r\nLalu aktifkan transmisi video.",
     L"&Bahasa:",
     L"Sama dengan Windows",
     L"K&eluar",
@@ -154,7 +217,7 @@ inline const Strings kIndonesian = {
     L"Tumon Camera belum terpasang di PC ini. Jalankan lagi pemasang Tumon.",
     L"Sumber video tidak ditemukan. Sambungkan kamera, lalu pilih Muat ulang daftar.",
 
-    L"Pratinjau:",
+    L"Pratinjau",
     L"Tampilkan prat&injau",
     L"Tekan Mulai untuk melihat gambarnya.",
     L"Pratinjau dimatikan.",
@@ -184,6 +247,45 @@ inline const Strings kIndonesian = {
     L"Menghubungi kamera jaringan...",
     L"Kamera jaringan tidak dapat dihubungi, atau menolak nama pengguna atau kata sandi. Tumon akan mencoba lagi. "
     L"Periksa alamat, akun kamera, dan pastikan kamera ada di jaringan yang sama.",
+
+    L"Kamera virtual untuk TeamTalk",
+    L"Video",
+    L"Pengaturan",
+    L"Tentang",
+    L"Umum",
+    L"Latar belakang dan mulai otomatis",
+    L"Menutup jendela menyembunyikan Tumon di area notifikasi.",
+    L"Sumber &video",
+    L"Penga&turan...",
+    L"Berhenti",
+    L"Siap",
+    L"Mengirim",
+    L"Hanya pratinjau",
+    L"Bermasalah",
+    L"T&entang Tumon:",
+    L"Tumon %hs\r\nKamera virtual untuk Windows 11 yang bisa dipakai TeamTalk.\r\nOleh SkillsHUB Electronics. "
+    L"Kode sumber berlisensi MIT.",
+    L"FFmpeg (LGPL 2.1 atau lebih baru) disertakan untuk kamera jaringan.",
+    L"Keyboard:\r\nAlt dan huruf bergaris bawah memilih kontrol.\r\nCtrl+Tab dan Ctrl+Shift+Tab pindah tab."
+    L"\r\nF5 memuat ulang daftar sumber.\r\nEsc menyembunyikan jendela.",
+    L"&Halaman rilis",
+    L"Kebijakan &privasi",
+    L"&Lisensi pihak ketiga",
+    L"Panduan",
+    L"Langkah %d",
+    {L"Di TeamTalk buka Preferences, lalu Video Capture.",
+     L"Video Capture Device: Tumon Camera.",
+     L"Video Resolution: 640x480, FPS 30. Image Format: YUY2.",
+     L"Aktifkan transmisi video di TeamTalk, dan tekan Mulai di Tumon."},
+    L"Jika Tumon Camera tidak ada atau hanya menampilkan logo:",
+    L"Tidak ada di daftar: tutup TeamTalk sepenuhnya, lalu buka lagi.\r\n\r\n"
+    L"Ada kamera ditambah atau dicabut: pilih lagi Tumon Camera, karena TeamTalk mengingat urutannya di daftar.\r\n\r\n"
+    L"Hanya logo yang tampil: tekan Mulai di Tumon dan periksa status di bagian bawah.",
+    L"Halaman pemecahan m&asalah",
+    L"Tema:",
+    L"Terang",
+    L"Gelap",
+    L"Sistem",
 };
 
 }  // namespace tumon

@@ -1,6 +1,6 @@
 # Building from source
 
-The native part (the Media Foundation camera and its tools) builds today. The Python app does not exist yet.
+Everything is C++ and CMake: the Media Foundation camera, its tools, and the app (Qt Widgets).
 
 ## Toolchain
 
@@ -13,6 +13,15 @@ The native part (the Media Foundation camera and its tools) builds today. The Py
 | Inno Setup 6 | Installer (not yet used) | Same as Tapis |
 | Android Studio + adb | Phone app (Milestone 3) | |
 | A code-signing certificate | Release builds | So Windows and antivirus accept the DLL and installer |
+
+## Qt (for the app)
+
+```powershell
+.\packaging\qt\get-qt.ps1 -Destination "$env:USERPROFILE\deps\qt"
+```
+
+Then add `-DCMAKE_PREFIX_PATH="$env:USERPROFILE\deps\qt\6.12.1"` to the CMake configure line. Without it the camera
+DLL, tools and tests build, but not `Tumon.exe`. The build copies Qt's DLLs and the Visual C++ runtime beside the app.
 
 ## Build the native code
 

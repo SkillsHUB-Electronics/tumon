@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(tumon VERSION 0.3.0 LANGUAGES CXX RC)
+project(tumon VERSION 0.4.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,6 +8,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # The source DLL is loaded into Windows service processes (Frame Server), so it links the C runtime
 # statically: no dependency on a Visual C++ redistributable being installed.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# The app uses Qt, whose binaries use the dynamic C runtime: the engine and the programs that link it do too. The
+# runtime's DLLs are copied beside the app (see below).
+set(TUMON_DYNAMIC_CRT "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/W4> $<$<COMPILE_LANGUAGE:CXX>:/permissive-> $<$<COMPILE_LANGUAGE:CXX>:/EHsc>
@@ -82,11 +85,48 @@ target_link_libraries(tumon_capture_test PRIVATE tumon_feeder_core gdi32)
 add_executable(tumon_rtsp_test tools/rtsp_test.cpp)
 target_link_libraries(tumon_rtsp_test PRIVATE tumon_feeder_core)
 
-# --- the app ----------------------------------------------------------------------------------------
-add_executable(tumon WIN32 app/main.cpp app/settings.cpp app/tumon.rc src/source/yuy2_scaler.cpp)
-target_link_libraries(tumon PRIVATE tumon_feeder_core comctl32 shell32 uiautomationcore oleaut32 user32 gdi32 crypt32)
-# The manifest is embedded by tumon.rc, so the linker must not add its own.
-set_target_properties(tumon PROPERTIES OUTPUT_NAME "Tumon" LINK_FLAGS "/MANIFEST:NO")
+set_target_properties(tumon_feeder_core tumon_feeder tumon_capture_test tumon_rtsp_test PROPERTIES
+                      MSVC_RUNTIME_LIBRARY "${TUMON_DYNAMIC_CRT}")
+
+# --- the app (Qt Widgets) ---------------------------------------------------------------------------
+# Get Qt with packaging/qt/get-qt.ps1 and pass -DCMAKE_PREFIX_PATH=<that folder>. Without Qt everything else builds.
+find_package(Qt6 6.8 QUIET COMPONENTS Widgets)
+if(Qt6_FOUND)
+    add_executable(tumon WIN32 app/main.cpp app/main_window.cpp app/theme.cpp app/widgets.cpp app/settings.cpp
+                   app/tumon.rc src/source/yuy2_scaler.cpp)
+    target_link_libraries(tumon PRIVATE tumon_feeder_core Qt6::Widgets shell32 user32 crypt32 dwmapi)
+    # The manifest is embedded by tumon.rc, so the linker must not add its own.
+    set_target_properties(tumon PROPERTIES OUTPUT_NAME "Tumon" LINK_FLAGS "/MANIFEST:NO" AUTORCC ON
+                          MSVC_RUNTIME_LIBRARY "${TUMON_DYNAMIC_CRT}")
+    qt_add_resources(tumon art PREFIX "/art" BASE ${CMAKE_CURRENT_SOURCE_DIR}/src/source
+                     FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/source/idle.png)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../assets/logo/tumon-icon.png PROPERTIES
+                                QT_RESOURCE_ALIAS logo.png)
+    qt_add_resources(tumon logo PREFIX "/art" FILES ${CMAKE_CURRENT_SOURCE_DIR}/../assets/logo/tumon-icon.png)
+    qt_add_resources(tumon arrows PREFIX "/art" BASE ${CMAKE_CURRENT_SOURCE_DIR}/app/art
+                     FILES ${CMAKE_CURRENT_SOURCE_DIR}/app/art/chevron.png)
+
+    # Qt's DLLs and plugins, and the Visual C++ runtime, beside Tumon.exe.
+    add_custom_command(TARGET tumon POST_BUILD
+        COMMAND Qt6::windeployqt $<IF:$<CONFIG:Debug>,--debug,--release> --no-translations --no-opengl-sw
+                --no-system-d3d-compiler --no-system-dxc-compiler --no-compiler-runtime
+                --skip-plugin-types generic,networkinformation,tls,imageformats,iconengines
+                $<TARGET_FILE:tumon>
+        VERBATIM)
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+    include(InstallRequiredSystemLibraries)
+    add_custom_command(TARGET tumon POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} $<TARGET_FILE_DIR:tumon>
+        VERBATIM)
+    # Qt's own list of the third-party parts inside it, with their notices; installed beside the app.
+    add_custom_command(TARGET tumon POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../sbom/qtbase-${Qt6_VERSION}.spdx"
+                "$<TARGET_FILE_DIR:tumon>/Qt-components.spdx"
+        VERBATIM)
+    message(STATUS "App: on (Qt ${Qt6_VERSION})")
+else()
+    message(STATUS "App: off (Qt 6.8 or newer not found; see packaging/qt/get-qt.ps1)")
+endif()
 
 add_executable(tumon_mfinfo tools/mf_info.cpp)
 target_link_libraries(tumon_mfinfo PRIVATE mfplat mf mfuuid mfreadwrite ole32)

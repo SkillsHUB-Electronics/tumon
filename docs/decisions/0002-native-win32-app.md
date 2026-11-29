@@ -1,6 +1,6 @@
 # 0002: Build the app as a native Windows program in C++
 
-- Status: Accepted (user's choice, 2026-11-27)
+- Status: Superseded by [0005](0005-qt-widgets-app.md) (was accepted: user's choice, 2026-11-27)
 - Date: 2026-11-27
 
 ## Context

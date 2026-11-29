@@ -7,6 +7,29 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+Released as a normal release on the maintainer's instruction; the installer is not code-signed. Known limitations are in
+[the release notes](docs/release-notes/v0.4.0.md).
+
+### Changed
+- **The app is now built with Qt Widgets** (C++), replacing the plain Win32 window
+  ([ADR 0005](docs/decisions/0005-qt-widgets-app.md)). Same functions, new look: header, tabs **Video**, **Guide**,
+  **Settings** and **About**, a source card, a wide preview that shows the camera's idle artwork while nothing is sent,
+  and a status card with a dot and a word for the state. The window can be resized and maximized.
+- **Theme:** *Light* (default), *Dark* or *System*. With Windows high contrast the app's colours are dropped.
+- The TeamTalk instructions are on the *Guide* tab. In the source card the network camera's button is greyed out unless
+  that camera is chosen. *Exit* is on *Settings*; the tray menu can choose the source and open *Settings*.
+- **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources, Esc hides the window. The focus
+  outline on tabs and buttons appears when reached with the keyboard, not after a mouse click.
+- The preview releases the camera while another tab than *Video* is open.
+- Qt (LGPL v3) and the Visual C++ runtime now ship with the app, with Qt's licence texts and its list of third-party
+  parts.
+- Checked on one PC: the seven tests; on each tab UI Automation lists the controls with names; recording ten tab changes
+  maximized shows no half-drawn frame; Start, preview, leaving and returning to the *Video* tab, and Stop work with the
+  local test camera `tools/rtsp_test_server.py`. **Not yet checked: a real camera, screen or window in this app,
+  TeamTalk, the tray menu, a screen reader, high contrast, 200% text size, and a clean build in CI.**
+
 ### Verified
 - `v0.3.0` published as a GitHub pre-release (2026-11-29, on the maintainer's instruction), tag on the merge commit,
   with the installer and the three FFmpeg source attachments; all four asset digests equal the local files. The
@@ -282,7 +305,8 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SkillsHUB-Electronics/tumon/releases/tag/v0.1.0

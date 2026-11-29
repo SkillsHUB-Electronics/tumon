@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Tumon 0.3.0 is an early preview. Only the latest version receives security fixes.
+Tumon 0.4.0 is an early version. Only the latest version receives security fixes.
 
 ## Reporting a vulnerability
 

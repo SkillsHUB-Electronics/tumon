@@ -1,0 +1,58 @@
+// The parts of the window that paint themselves: the header and the preview, and icons from Windows' icon font.
+#pragma once
+
+#include <QColor>
+#include <QIcon>
+#include <QImage>
+#include <QLabel>
+#include <QWidget>
+
+namespace tumon::ui {
+
+// Segoe Fluent Icons (part of Windows 11); each was checked by drawing it.
+inline constexpr char16_t kGlyphVideo = 0xE714;
+inline constexpr char16_t kGlyphSettings = 0xE713;
+inline constexpr char16_t kGlyphInfo = 0xE946;
+inline constexpr char16_t kGlyphRefresh = 0xE72C;
+inline constexpr char16_t kGlyphPlay = 0xE768;
+inline constexpr char16_t kGlyphStop = 0xE71A;
+inline constexpr char16_t kGlyphGuide = 0xE82D;
+inline constexpr char16_t kGlyphCamera = 0xE722;
+inline constexpr char16_t kGlyphMonitor = 0xE7F4;
+inline constexpr char16_t kGlyphPower = 0xE7E8;
+
+// An icon in `normal`, and in `chosen` for the selected tab.
+QIcon Glyph(char16_t code, const QColor& normal, const QColor& chosen);
+
+class Header : public QWidget {
+public:
+    Header();
+    QLabel* title() const { return title_; }
+    QLabel* subtitle() const { return subtitle_; }
+
+protected:
+    void paintEvent(QPaintEvent*) override;
+
+private:
+    QLabel* title_;
+    QLabel* subtitle_;
+};
+
+// The picture being sent; without one, the camera's idle artwork with what is going on written under it. The caption
+// is also the accessible name.
+class Preview : public QWidget {
+public:
+    Preview();
+    void SetPicture(const QImage& picture);
+    void SetCaption(const QString& caption);
+
+protected:
+    void paintEvent(QPaintEvent*) override;
+
+private:
+    QImage art_;
+    QImage live_;
+    QString caption_;
+};
+
+}  // namespace tumon::ui

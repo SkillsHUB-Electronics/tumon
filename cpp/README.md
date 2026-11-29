@@ -7,7 +7,7 @@ The Windows-side camera. **Status: Milestone 0 test camera**, not the final prod
 | `tumon_source.dll` | The camera: a Media Foundation media source that the Windows Frame Server loads. Offers one video stream with 12 test media types (YUY2, NV12, RGB32, I420 at 640x480, 320x240 and 1280x720, 30 fps) and draws on the CPU: the live picture from a feeder, otherwise the Tumon logo with a turning circle. |
 | `tumon_vcam_host.exe` | Registers the camera with `MFCreateVirtualCamera` and keeps it alive while it runs (a "session" camera). |
 | `tumon_vcam_ctl.exe` | `install` / `remove` / `status`: makes "Tumon Camera" a **permanent** camera (system lifetime, all users; administrator) and removes it again. `status` needs no administrator rights. |
-| `Tumon.exe` | **The app** (`app/`): choose a camera, Start/Stop, tray icon, English and Bahasa Indonesia. Uses the same engine as the feeder (`src/feeder/camera_feeder.*`). |
+| `Tumon.exe` | **The app** (`app/`, Qt Widgets): choose a source, Start/Stop, tray icon, English and Bahasa Indonesia. Uses the same engine as the feeder (`src/feeder/camera_feeder.*`). |
 | `tumon_feeder.exe` | Reads a real camera (`--device "Surface Camera Front"`, `--list` shows the names), converts to YUY2 and feeds Tumon Camera through the shared-memory channel. Opens the real camera only while some program uses Tumon Camera (the app also while its preview is shown). |
 | `tumon_selftest.exe` | Loads the DLL directly (no registration, no administrator rights) and verifies every media type through a Media Foundation source reader: frame count, byte size, moving picture, 30 fps pacing, live pictures and the return to the logo picture. |
 | `tumon_mfinfo.exe` | Lists every Media Foundation video device with its **native** media types; can read frames from one. This is how we learned what Iriun, the Surface camera and the SplitCam driver really offer. |
@@ -23,7 +23,7 @@ The Windows-side camera. **Status: Milestone 0 test camera**, not the final prod
 ```
 cpp/
 ├─ include/tumon/ids.h        CLSID and camera name
-├─ app/                       Tumon.exe: dialog, tray icon, settings, strings (en, id), resources, manifest
+├─ app/                       Tumon.exe (Qt): window, widgets, theme, settings, strings (en, id), resources, manifest
 ├─ src/channel/               frame_channel.*: shared-memory protocol, source side and feeder side
 ├─ src/feeder/                camera_feeder.*: the engine that reads a camera, screen or window (app and console tool);
 │                             screen_capture.* (Windows.Graphics.Capture), bgra_fit.* (fit into 1280x720),

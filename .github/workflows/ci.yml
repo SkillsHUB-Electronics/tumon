@@ -32,8 +32,20 @@ jobs:
           &"$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --x-manifest-root=packaging/ffmpeg `
             --overlay-triplets=packaging/ffmpeg/triplets --triplet x64-windows-tumon `
             --x-install-root=C:\ffmpeg-tumon\installed
+      # Qt (LGPL) for the app: the official qtbase archive, pinned and checked by get-qt.ps1.
+      - name: Cache Qt
+        id: qt
+        uses: actions/cache@v4
+        with:
+          path: C:\qt-tumon
+          key: qt-${{ hashFiles('packaging/qt/get-qt.ps1') }}
+      - name: Get Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        run: ./packaging/qt/get-qt.ps1 -Destination C:\qt-tumon
       - name: Configure
-        run: cmake -S cpp -B build -A x64 -DTUMON_FFMPEG_DIR=C:/ffmpeg-tumon/installed/x64-windows-tumon
+        run: >
+          cmake -S cpp -B build -A x64 -DTUMON_FFMPEG_DIR=C:/ffmpeg-tumon/installed/x64-windows-tumon
+          -DCMAKE_PREFIX_PATH=C:/qt-tumon/6.12.1
       - name: Build (camera DLL, app, tools, tests)
         run: cmake --build build --config Release
       # Unit tests plus source_selftest, which loads the camera DLL and reads frames through Media Foundation

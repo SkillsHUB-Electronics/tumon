@@ -8,8 +8,8 @@
    in TeamTalk, uninstall, check it is gone. Record anything unexpected in the changelog.
 5. **Publish a GitHub release** with tag `vX.Y.Z` on `main`, title `Tumon vX.Y.Z`, and the changelog
    section as the notes (in English). Releases are published by a maintainer, not by agents.
-6. **Code signing** is not set up yet. Until it is, releases stay marked *pre-release* and their notes say the
-   installer is unsigned.
+6. **Code signing** is not set up yet; release notes say the installer is unsigned. Releases up to 0.3.0 were marked
+   *pre-release*. From 0.4.0 the maintainer chose to publish normal releases; decide each time.
 
 ## Building the installer
 
@@ -37,6 +37,14 @@ vcpkg's `ports/ffmpeg/portfile.cmake`. Keep the attachments outside the reposito
 Say in the release notes that FFmpeg (LGPL 2.1 or later) is included and where its source is. Check that the DLLs still
 report LGPL with no `--enable-gpl` or `--enable-nonfree` ([ADR 0004](decisions/0004-rtsp-with-ffmpeg.md)).
 
+## Qt duties (releases that ship the Qt DLLs)
+
+1. Put Qt's `LGPL-3.0-only.txt` and `GPL-3.0-only.txt` (from the `LICENSES` folder of the same version's `qtbase`
+   source package) in `packaging/qt/`; the installer copies them beside the app and does not compile without them.
+2. Attach to the release the `qtbase` source package of the exact version in `packaging/qt/get-qt.ps1`.
+3. Say in the release notes that Qt (LGPL v3) is included, where its source is, and that the DLLs can be replaced
+   ([ADR 0005](decisions/0005-qt-widgets-app.md)).
+
 ## Checklist for the first release
 
 - Install on a Windows 11 PC that never had Tumon; start Tumon; choose a camera; see it in TeamTalk.
@@ -48,5 +56,5 @@ report LGPL with no `--enable-gpl` or `--enable-nonfree` ([ADR 0004](decisions/0
 ## Versioning
 
 [Semantic Versioning](https://semver.org/): a new feature or visible change bumps the minor version (0.1.0 → 0.2.0), a
-fix bumps the patch version (0.2.0 → 0.2.1). 1.0.0 will mark the end of the preview. Published releases are listed on
+fix bumps the patch version (0.2.0 → 0.2.1). 1.0.0 will mark the end of the early versions. Published releases are listed on
 the [releases page](https://github.com/SkillsHUB-Electronics/tumon/releases).
