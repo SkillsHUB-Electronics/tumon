@@ -61,7 +61,7 @@ Key facts that are easy to miss:
 - **Update notice (released in 0.6.0):** off by default; `cpp/app/update_check.*` asks GitHub for the latest release
   with WinHTTP and only opens the release page (never an address from the answer). `TUMON_PRETEND_VERSION` tries the
   notice.
-- **Background effects (stage B, not yet released):** `cpp/src/feeder/background.*` and `segmenter.*`; ONNX Runtime
+- **Background effects (0.7.0, prepared, not yet published):** `cpp/src/feeder/background.*` and `segmenter.*`; ONNX Runtime
   and the model come from `packaging/ai/get-ai.ps1` (`TUMON_AI_DIR`). The runtime is loaded by hand from the program
   folder with `ORT_DISABLE_TELEMETRY=1` (its official builds send telemetry). Never send an unprocessed picture when
   a background is chosen. See ADR 0006. The mask is refined with a guided filter; *Remove my background* (Presentation

@@ -33,8 +33,8 @@
 </p>
 
 > **Early version.** Tried on one Windows 11 PC with TeamTalk 5.23 and its built-in camera. The installer is **not
-> code-signed**. Read the [known limitations](docs/release-notes/v0.6.0.md#known-limitations) first.
-> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.6.0.md#bahasa-indonesia).
+> code-signed**. Read the [known limitations](docs/release-notes/v0.7.0.md#known-limitations) first.
+> Bahasa Indonesia: lihat [catatan rilis](docs/release-notes/v0.7.0.md#bahasa-indonesia).
 
 <p align="center">
   <a href="#a-tour">A tour</a> ·
@@ -85,7 +85,7 @@ in [docs/research](docs/research/teamtalk-iriun-findings.md), and the decision i
 | **Sources** | A laptop camera (USB webcams are not yet tested), a screen, an application window, or a network (RTSP) camera (not yet tried with a real one) |
 | **Picture** | Fitted into the chosen size without stretching |
 | **Effects** | Mirror, turn, zoom, colour, a name on the video, and *Pause video* (from 0.6.0) |
-| **Backgrounds** | Blur, a colour or a picture behind you, worked out on your PC (in the source code; not yet in a release) |
+| **Backgrounds** | Blur, a colour or a picture behind you, or only you over a presentation, worked out on your PC (from 0.7.0) |
 | **Presentation mode** | Your camera in a chosen corner over a screen, window or network picture (from 0.5.0) |
 | **App** | Source list, preview, Start and Stop, tray icon, start sending on open, open at sign-in |
 | **Interface** | English and Bahasa Indonesia; not yet tried by a screen-reader user |
@@ -153,7 +153,7 @@ problems privately as described in [SECURITY.md](SECURITY.md). Everyone taking p
 
 ## License, privacy and credits
 
-Tumon's source code is under the [MIT License](LICENSE). Releases from 0.3.0 include FFmpeg (LGPL 2.1 or later) as separate DLLs; from 0.4.0 they also include Qt (LGPL v3). Copyright (c) 2026 SkillsHUB Electronics. The camera follows
+Tumon's source code is under the [MIT License](LICENSE). Releases from 0.3.0 include FFmpeg (LGPL 2.1 or later) as separate DLLs; from 0.4.0 they also include Qt (LGPL v3), and from 0.7.0 ONNX Runtime (MIT) and a segmentation model (Apache 2.0). Copyright (c) 2026 SkillsHUB Electronics. The camera follows
 the pattern shown by Simon Mourier's MIT-licensed VCamSample; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The [privacy policy](PRIVACY.md) explains what happens to your video.
 

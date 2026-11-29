@@ -27,7 +27,7 @@ From 0.4.0 the app also ships:
 
 Copyright in Qt belongs to The Qt Company Ltd. and other contributors; Tumon is not affiliated with them.
 
-From the next version, for background effects (and Qt's `imageformats\qjpeg.dll`, part of the Qt above):
+From 0.7.0, for background effects (and Qt's `imageformats\qjpeg.dll`, part of the Qt above):
 
 | Component | Version | License | How it is used |
 |---|---|---|---|

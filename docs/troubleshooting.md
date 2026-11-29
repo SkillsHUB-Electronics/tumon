@@ -28,7 +28,7 @@
   video size and bitrate in TeamTalk.
 - No sound: Tumon sends pictures only.
 
-## The whole picture is blurred when a background is chosen (next version)
+## The whole picture is blurred when a background is chosen (from 0.7.0)
 
 - If the status says the person cannot be found, the background effect could not start: install Tumon again, so
   that `onnxruntime.dll` and the model are beside it. The picture is blurred on purpose, so that nothing is shown

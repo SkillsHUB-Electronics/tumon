@@ -7,6 +7,7 @@
 | [Accessibility](accessibility.md) | Contributors | Keyboard and screen-reader requirements, how to test |
 | [Troubleshooting](troubleshooting.md) | Users | Camera not listed, black picture, uninstall |
 | [Releasing](releasing.md) | Maintainers | Version bump, changelog, GitHub release |
+| [Release notes 0.7.0](release-notes/v0.7.0.md) | Users, maintainers | Background blur, replacement and removal; known limitations |
 | [Release notes 0.6.0](release-notes/v0.6.0.md) | Users, maintainers | Effects, Pause video, update notice; known limitations |
 | [Release notes 0.5.1](release-notes/v0.5.1.md) | Users, maintainers | Keyboard and large-text fixes; known limitations |
 | [Release notes 0.5.0](release-notes/v0.5.0.md) | Users, maintainers | Presentation mode; known limitations |
