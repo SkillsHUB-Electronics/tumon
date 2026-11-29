@@ -60,6 +60,29 @@ struct Strings {
     const wchar_t* networkBadAddress;
     const wchar_t* statusConnecting;
     const wchar_t* statusNetworkProblem;
+
+    const wchar_t* subtitle;
+    const wchar_t* tabVideo;
+    const wchar_t* tabSettings;
+    const wchar_t* tabAbout;
+    const wchar_t* groupGeneral;
+    const wchar_t* groupBackground;
+    const wchar_t* groupNetwork;
+    const wchar_t* closeNote;
+    const wchar_t* traySource;
+    const wchar_t* traySettings;
+    const wchar_t* stateStopped;  // one or two words shown after "Status:"
+    const wchar_t* stateReady;
+    const wchar_t* stateSending;
+    const wchar_t* statePreview;
+    const wchar_t* stateProblem;
+    const wchar_t* aboutLabel;
+    const wchar_t* aboutText;    // %hs version
+    const wchar_t* aboutFfmpeg;
+    const wchar_t* aboutKeys;
+    const wchar_t* releasesButton;
+    const wchar_t* privacyButton;
+    const wchar_t* noticesButton;
 };
 
 inline const Strings kEnglish = {
@@ -122,6 +145,31 @@ inline const Strings kEnglish = {
     L"Connecting to the network camera...",
     L"The network camera cannot be reached, or refused the user name or password. Tumon will try again. Check the "
     L"address, the camera account, and that the camera is on the same network.",
+
+    L"Virtual camera for TeamTalk",
+    L"Video",
+    L"Settings",
+    L"About",
+    L"General",
+    L"Background and startup",
+    L"Network camera (RTSP)",
+    L"Closing the window hides Tumon in the notification area.",
+    L"Video so&urce",
+    L"Settin&gs...",
+    L"Stopped",
+    L"Ready",
+    L"Sending",
+    L"Preview only",
+    L"Problem",
+    L"A&bout Tumon:",
+    L"Tumon %hs\r\nA virtual camera for Windows 11 that TeamTalk can use.\r\nBy SkillsHUB Electronics. "
+    L"Source code under the MIT License.",
+    L"FFmpeg (LGPL 2.1 or later) is included for network cameras.",
+    L"Keyboard:\r\nAlt with an underlined letter chooses a control.\r\nCtrl+Tab and Ctrl+Shift+Tab change the tab."
+    L"\r\nF5 reloads the list of sources.\r\nEsc hides the window.",
+    L"&Releases page",
+    L"&Privacy policy",
+    L"Third-party &notices",
 };
 
 inline const Strings kIndonesian = {
@@ -184,6 +232,31 @@ inline const Strings kIndonesian = {
     L"Menghubungi kamera jaringan...",
     L"Kamera jaringan tidak dapat dihubungi, atau menolak nama pengguna atau kata sandi. Tumon akan mencoba lagi. "
     L"Periksa alamat, akun kamera, dan pastikan kamera ada di jaringan yang sama.",
+
+    L"Kamera virtual untuk TeamTalk",
+    L"Video",
+    L"Pengaturan",
+    L"Tentang",
+    L"Umum",
+    L"Latar belakang dan mulai otomatis",
+    L"Kamera jaringan (RTSP)",
+    L"Menutup jendela menyembunyikan Tumon di area notifikasi.",
+    L"Sumber &video",
+    L"Penga&turan...",
+    L"Berhenti",
+    L"Siap",
+    L"Mengirim",
+    L"Hanya pratinjau",
+    L"Bermasalah",
+    L"T&entang Tumon:",
+    L"Tumon %hs\r\nKamera virtual untuk Windows 11 yang bisa dipakai TeamTalk.\r\nOleh SkillsHUB Electronics. "
+    L"Kode sumber berlisensi MIT.",
+    L"FFmpeg (LGPL 2.1 atau lebih baru) disertakan untuk kamera jaringan.",
+    L"Keyboard:\r\nAlt dan huruf bergaris bawah memilih kontrol.\r\nCtrl+Tab dan Ctrl+Shift+Tab pindah tab."
+    L"\r\nF5 memuat ulang daftar sumber.\r\nEsc menyembunyikan jendela.",
+    L"&Halaman rilis",
+    L"Kebijakan &privasi",
+    L"&Lisensi pihak ketiga",
 };
 
 }  // namespace tumon

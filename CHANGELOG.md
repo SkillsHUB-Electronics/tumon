@@ -7,6 +7,18 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Rearranged window**, following the sister project Tapis: a header with the logo, the source and a large Start/Stop
+  button always on top, tabs **Video**, **Settings** and **About**, and the status (with a word for the state) at the
+  bottom. Language, start-up options and the network camera's settings are on *Settings*; the preview is larger. Still
+  standard Windows controls; the main button is painted in an accent colour except with high contrast. No dark theme.
+- **Tray menu** can choose the source and open *Settings*. A screen or window chosen there still needs *Start*.
+- **Keyboard:** Ctrl+Tab and Ctrl+Shift+Tab change the tab, F5 reloads the sources; the *About* tab lists the shortcuts.
+- The preview now also releases the camera while another tab than *Video* is open.
+- Built and the tests pass. On each tab the Tab-key order was listed and every control reported a name and role
+  through MSAA (the tab strip itself has none; its tabs do). **Not yet checked: with a screen reader, high contrast,
+  200% text size, the tray menu, or sending with the new window.**
+
 ### Verified
 - `v0.3.0` published as a GitHub pre-release (2026-11-29, on the maintainer's instruction), tag on the merge commit,
   with the installer and the three FFmpeg source attachments; all four asset digests equal the local files. The

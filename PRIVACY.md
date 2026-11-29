@@ -12,7 +12,7 @@ sends data anywhere.*
   program is actually using Tumon Camera, and closes it again afterwards, so the camera's light is off otherwise.
 - **Preview (from 0.3.0).** The app can show your camera in its window. While you have pressed
   *Start*, the window is visible and *Show preview* is ticked, the camera is on even if no other program uses it.
-  Hiding or minimizing the window, pressing *Stop* or unticking the box ends that. The preview is only drawn on your
+  (In versions after 0.3.0 the *Video* tab must also be the open one.) Hiding or minimizing the window, pressing *Stop* or unticking the box ends that. The preview is only drawn on your
   screen; it is not saved or sent anywhere.
 - **Screen and window sharing (from 0.3.0).** When you choose a screen or window and press *Start*,
   everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever

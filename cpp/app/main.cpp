@@ -1,7 +1,8 @@
 // Tumon: the app. Choose a camera, press Start, and Tumon Camera shows it to TeamTalk and other apps.
 //
-// A single dialog made of standard Windows controls (so screen readers understand it), a notification-area icon,
-// and the feeder engine on its own thread. Options: --tray starts hidden in the notification area.
+// One window made of standard Windows controls (so screen readers understand it): a header, the source and the main
+// button, three tabs (Video, Settings, About) and the status. Also a notification-area icon and the feeder engine on
+// its own thread. Options: --tray starts hidden in the notification area.
 #include <windows.h>
 
 #include <commctrl.h>
@@ -37,6 +38,7 @@ constexpr UINT WM_APP_STATUS = WM_APP + 1;  // lParam: FeederStatus* (owned by t
 constexpr UINT WM_APP_TRAY = WM_APP + 2;
 constexpr UINT WM_APP_PREVIEW = WM_APP + 3;         // a new preview picture is ready
 constexpr UINT WM_APP_PREVIEW_UPDATE = WM_APP + 4;  // the window was shown, hidden or minimized
+constexpr UINT WM_APP_RESTYLE = WM_APP + 5;         // the screen scale changed
 constexpr UINT kTrayId = 1;
 constexpr wchar_t kInstanceMutex[] = L"Local\\TumonApp";
 
@@ -52,7 +54,15 @@ struct Source {
     HWND window = nullptr;
 };
 
+constexpr int kPages = 3;
+constexpr int kPageIds[kPages] = {IDD_PAGE_VIDEO, IDD_PAGE_SETTINGS, IDD_PAGE_ABOUT};
+
 struct App {
+    HWND pages[kPages] = {};
+    int tab = 0;
+    HFONT titleFont = nullptr;
+    HFONT buttonFont = nullptr;
+    HICON headerIcon = nullptr;
     std::vector<Source> sources;
     tumon::SourceKind sendingKind = tumon::SourceKind::Camera;
     HWND window = nullptr;
@@ -81,6 +91,23 @@ struct Preview {
 };
 
 Preview g_preview;
+
+// A control of the main window or of one of its pages.
+HWND Item(int id) {
+    if (HWND item = GetDlgItem(g_app.window, id)) return item;
+    for (HWND page : g_app.pages) {
+        if (HWND item = page ? GetDlgItem(page, id) : nullptr) return item;
+    }
+    return nullptr;
+}
+
+void SetItemText(int id, const wchar_t* text) { SetWindowTextW(Item(id), text); }
+
+// The preview is looked at only when its tab is the open one and the window can be seen.
+bool PreviewWanted() {
+    return g_app.sending && g_app.settings.showPreview && g_app.tab == 0 && IsWindowVisible(g_app.window) &&
+           !IsIconic(g_app.window);
+}
 
 // Feeder thread: shrink the picture to the control's size, at most about 15 times a second.
 void OnPicture(HWND window, const uint8_t* yuy2, int width, int height, int stride) {
@@ -122,7 +149,7 @@ std::wstring DescribeStatus() {
     switch (g_app.sending ? s.state : tumon::FeederState::Stopped) {
         case tumon::FeederState::Waiting:
             // A network camera that is wanted (preview or a viewer) but has no picture yet is connecting.
-            if (network && g_app.settings.showPreview && IsWindowVisible(g_app.window)) return t.statusConnecting;
+            if (network && PreviewWanted()) return t.statusConnecting;
             return camera || network ? t.statusWaiting : t.statusWaitingScreen;
         case tumon::FeederState::Streaming: {
             if (s.minimized) return t.statusMinimized;
@@ -146,7 +173,7 @@ std::wstring DescribeStatus() {
         case tumon::FeederState::AlreadyRunning: return t.statusAlreadyRunning;
         case tumon::FeederState::Stopped: break;
     }
-    if (ComboBox_GetCount(GetDlgItem(g_app.window, IDC_CAMERA)) == 0) return t.statusNoCamera;
+    if (ComboBox_GetCount(Item(IDC_CAMERA)) == 0) return t.statusNoCamera;
     return t.statusStopped;
 }
 
@@ -215,8 +242,9 @@ std::wstring PreviewText() {
 // Decides whether the camera is wanted for the preview and refreshes the preview area.
 void UpdatePreview() {
     const HWND window = g_app.window;
-    const bool wanted = g_app.sending && g_app.settings.showPreview && IsWindowVisible(window) && !IsIconic(window);
-    const HWND picture = GetDlgItem(window, IDC_PREVIEW);
+    const bool wanted = PreviewWanted();
+    const HWND picture = Item(IDC_PREVIEW);
+    if (!window || !picture) return;
     {
         RECT area{};
         GetClientRect(picture, &area);
@@ -270,42 +298,209 @@ void DrawPreview(const DRAWITEMSTRUCT& item) {
 
 // ------------------------------------------------------------------------------------------ window
 
+// One or two words for the state, shown after "Status:" (never colour alone).
+const wchar_t* StateWord() {
+    const tumon::Strings& t = *g_app.text;
+    if (!g_app.installed) return t.stateProblem;
+    if (!g_app.sending) return t.stateStopped;
+    switch (g_app.lastStatus.state) {
+        case tumon::FeederState::Waiting: return t.stateReady;
+        case tumon::FeederState::Streaming: return g_app.lastStatus.consumers > 0 ? t.stateSending : t.statePreview;
+        case tumon::FeederState::Stopped: return t.stateStopped;
+        default: return t.stateProblem;
+    }
+}
+
+void ShowStateWord() {
+    SetItemText(IDC_STATUS_LABEL, (std::wstring(g_app.text->statusLabel) + L" " + StateWord()).c_str());
+}
+
+// Shows a message in the status box and has screen readers say it.
+void SayStatus(const std::wstring& message) {
+    ShowStateWord();
+    SetItemText(IDC_STATUS, message.c_str());
+    Announce(g_app.window, message);
+}
+
 void ShowStatus(bool announce) {
     const std::wstring status = DescribeStatus();
-    SetDlgItemTextW(g_app.window, IDC_STATUS, status.c_str());
+    ShowStateWord();
+    SetItemText(IDC_STATUS, status.c_str());
     TrayTip(status);
     if (announce) Announce(g_app.window, status);
 }
 
+// The button on the Video page is there only when the network camera is the chosen source.
+void UpdateNetworkButtons() {
+    const int index = ComboBox_GetCurSel(Item(IDC_CAMERA));
+    const bool network = index >= 0 && static_cast<size_t>(index) < g_app.sources.size() &&
+                         g_app.sources[index].kind == tumon::SourceKind::Network;
+    ShowWindow(Item(IDC_VIDEO_NETWORK), network ? SW_SHOW : SW_HIDE);
+    const int supported = tumon::RtspSource::Supported() ? SW_SHOW : SW_HIDE;
+    ShowWindow(Item(IDC_NETWORK), supported);
+    ShowWindow(Item(IDC_GROUP_NETWORK), supported);
+}
+
 void UpdateButtons() {
-    SetDlgItemTextW(g_app.window, IDC_STARTSTOP, g_app.sending ? g_app.text->stop : g_app.text->start);
-    const bool canStart = g_app.installed && ComboBox_GetCount(GetDlgItem(g_app.window, IDC_CAMERA)) > 0;
-    EnableWindow(GetDlgItem(g_app.window, IDC_STARTSTOP), g_app.sending || canStart);
+    SetItemText(IDC_STARTSTOP, g_app.sending ? g_app.text->stop : g_app.text->start);
+    const bool canStart = g_app.installed && ComboBox_GetCount(Item(IDC_CAMERA)) > 0;
+    EnableWindow(Item(IDC_STARTSTOP), g_app.sending || canStart);
+    InvalidateRect(Item(IDC_STARTSTOP), nullptr, TRUE);
+}
+
+void ShowTab(int tab) {
+    if (tab < 0 || tab >= kPages) return;
+    // Never leave the keyboard focus on a page that is about to be hidden.
+    const HWND focus = GetFocus();
+    if (focus && tab != g_app.tab && IsChild(g_app.pages[g_app.tab], focus)) {
+        SendMessageW(g_app.window, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(Item(IDC_TABS)), TRUE);
+    }
+    g_app.tab = tab;
+    TabCtrl_SetCurSel(Item(IDC_TABS), tab);
+    for (int i = 0; i < kPages; ++i) ShowWindow(g_app.pages[i], i == tab ? SW_SHOWNA : SW_HIDE);
+    UpdatePreview();
+}
+
+// Cuts the tab control down to the tabs themselves, so no empty frame is drawn under them.
+void FitTabStrip() {
+    const HWND tabs = Item(IDC_TABS);
+    const int dpi = static_cast<int>(GetDpiForWindow(g_app.window));
+    RECT item{};
+    RECT area{};
+    if (!TabCtrl_GetItemRect(tabs, 0, &item)) return;
+    GetWindowRect(tabs, &area);
+    SetWindowPos(tabs, nullptr, 0, 0, area.right - area.left, item.bottom + MulDiv(3, dpi, 96), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    InvalidateRect(tabs, nullptr, TRUE);
+}
+
+// The header's larger fonts and icon. Called again when the window moves to a screen with another scale.
+void ApplyHeaderStyle() {
+    const HWND window = g_app.window;
+    const HFONT base = reinterpret_cast<HFONT>(SendMessageW(window, WM_GETFONT, 0, 0));
+    LOGFONTW font{};
+    if (!base || !GetObjectW(base, sizeof(font), &font)) return;
+    const HFONT oldTitle = g_app.titleFont;
+    const HFONT oldButton = g_app.buttonFont;
+    LOGFONTW title = font;
+    title.lfHeight = MulDiv(font.lfHeight, 16, 10);
+    title.lfWeight = FW_SEMIBOLD;
+    g_app.titleFont = CreateFontIndirectW(&title);
+    LOGFONTW button = font;
+    button.lfHeight = MulDiv(font.lfHeight, 12, 10);
+    button.lfWeight = FW_SEMIBOLD;
+    g_app.buttonFont = CreateFontIndirectW(&button);
+    SendMessageW(Item(IDC_TITLE), WM_SETFONT, reinterpret_cast<WPARAM>(g_app.titleFont), TRUE);
+    SendMessageW(Item(IDC_STARTSTOP), WM_SETFONT, reinterpret_cast<WPARAM>(g_app.buttonFont), TRUE);
+    if (oldTitle) DeleteObject(oldTitle);
+    if (oldButton) DeleteObject(oldButton);
+
+    const int size = MulDiv(32, static_cast<int>(GetDpiForWindow(window)), 96);
+    const HICON icon = static_cast<HICON>(
+        LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_TUMON), IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
+    if (icon) {
+        SendMessageW(Item(IDC_HEADER_ICON), STM_SETICON, reinterpret_cast<WPARAM>(icon), 0);
+        if (g_app.headerIcon) DestroyIcon(g_app.headerIcon);
+        g_app.headerIcon = icon;
+    }
+}
+
+bool HighContrast() {
+    HIGHCONTRASTW contrast{sizeof(contrast)};
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+           (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
+}
+
+// Paints the main button in the accent colour. It stays an ordinary button for the keyboard and screen readers; with
+// high contrast, or when it is disabled, Windows draws it as usual.
+LRESULT DrawMainButton(const NMCUSTOMDRAW& draw) {
+    if (draw.dwDrawStage != CDDS_PREPAINT || HighContrast() || (draw.uItemState & CDIS_DISABLED)) return CDRF_DODEFAULT;
+    const HDC dc = draw.hdc;
+    RECT area = draw.rc;
+    const COLORREF fill = (draw.uItemState & CDIS_SELECTED) ? RGB(0x0F, 0x4F, 0xA8)
+                          : (draw.uItemState & CDIS_HOT)    ? RGB(0x0D, 0x5B, 0xC4)
+                                                            : RGB(0x15, 0x65, 0xD0);  // white on it: above 4.5:1
+    FillRect(dc, &area, GetSysColorBrush(COLOR_3DFACE));
+    const HBRUSH brush = CreateSolidBrush(fill);
+    const HGDIOBJ oldBrush = SelectObject(dc, brush);
+    const HGDIOBJ oldPen = SelectObject(dc, GetStockObject(NULL_PEN));
+    const int round = MulDiv(8, static_cast<int>(GetDpiForWindow(g_app.window)), 96);
+    RoundRect(dc, area.left, area.top, area.right + 1, area.bottom + 1, round, round);
+    SelectObject(dc, oldPen);
+    SelectObject(dc, oldBrush);
+    DeleteObject(brush);
+
+    wchar_t text[64] = L"";
+    GetWindowTextW(draw.hdr.hwndFrom, text, 64);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(0xFF, 0xFF, 0xFF));
+    const HGDIOBJ oldFont = SelectObject(dc, g_app.buttonFont);
+    const bool cues = (draw.uItemState & CDIS_SHOWKEYBOARDCUES) != 0;
+    DrawTextW(dc, text, -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | (cues ? 0 : DT_HIDEPREFIX));
+    SelectObject(dc, oldFont);
+    if ((draw.uItemState & CDIS_FOCUS) && cues) {
+        RECT focus = draw.rc;
+        InflateRect(&focus, -4, -4);
+        SetTextColor(dc, RGB(0, 0, 0));
+        SetBkColor(dc, RGB(0xFF, 0xFF, 0xFF));
+        DrawFocusRect(dc, &focus);
+    }
+    return CDRF_SKIPDEFAULT;
 }
 
 void ApplyTexts() {
     const tumon::Strings& t = *g_app.text;
-    HWND w = g_app.window;
-    SetDlgItemTextW(w, IDC_CAMERA_LABEL, t.cameraLabel);
-    SetDlgItemTextW(w, IDC_REFRESH, t.refresh);
-    SetDlgItemTextW(w, IDC_STATUS_LABEL, t.statusLabel);
-    SetDlgItemTextW(w, IDC_AUTOSTART, t.autoStart);
-    SetDlgItemTextW(w, IDC_RUNATLOGIN, t.runAtLogin);
-    SetDlgItemTextW(w, IDC_HELP_LABEL, t.helpLabel);
-    SetDlgItemTextW(w, IDC_HELPTEXT, t.help);
-    SetDlgItemTextW(w, IDC_LANG_LABEL, t.languageLabel);
-    SetDlgItemTextW(w, IDC_EXIT, t.exitButton);
-    SetDlgItemTextW(w, IDC_PREVIEW_LABEL, t.previewLabel);
-    SetDlgItemTextW(w, IDC_SHOWPREVIEW, t.showPreview);
-    SetDlgItemTextW(w, IDC_NETWORK, t.networkButton);
-    ShowWindow(GetDlgItem(w, IDC_NETWORK), tumon::RtspSource::Supported() ? SW_SHOW : SW_HIDE);
+    SetItemText(IDC_TITLE, L"Tumon");
+    SetItemText(IDC_SUBTITLE, t.subtitle);
+    SetItemText(IDC_CAMERA_LABEL, t.cameraLabel);
+    SetItemText(IDC_REFRESH, t.refresh);
+    SetItemText(IDC_EXIT, t.exitButton);
 
-    HWND language = GetDlgItem(w, IDC_LANG);
+    const HWND tabs = Item(IDC_TABS);
+    const wchar_t* names[kPages] = {t.tabVideo, t.tabSettings, t.tabAbout};
+    // Wider tabs. Only the width: changing the padding moves the labels down and cuts them off.
+    TabCtrl_SetMinTabWidth(tabs, MulDiv(80, static_cast<int>(GetDpiForWindow(g_app.window)), 96));
+    for (int i = 0; i < kPages; ++i) {
+        TCITEMW item{};
+        item.mask = TCIF_TEXT;
+        item.pszText = const_cast<wchar_t*>(names[i]);
+        if (i < TabCtrl_GetItemCount(tabs)) TabCtrl_SetItem(tabs, i, &item);
+        else TabCtrl_InsertItem(tabs, i, &item);
+    }
+    FitTabStrip();
+
+    SetItemText(IDC_PREVIEW_LABEL, t.previewLabel);
+    SetItemText(IDC_SHOWPREVIEW, t.showPreview);
+    SetItemText(IDC_HELP_LABEL, t.helpLabel);
+    SetItemText(IDC_HELPTEXT, t.help);
+    SetItemText(IDC_VIDEO_NETWORK, t.networkButton);
+
+    SetItemText(IDC_GROUP_GENERAL, t.groupGeneral);
+    SetItemText(IDC_LANG_LABEL, t.languageLabel);
+    SetItemText(IDC_GROUP_BACKGROUND, t.groupBackground);
+    SetItemText(IDC_AUTOSTART, t.autoStart);
+    SetItemText(IDC_RUNATLOGIN, t.runAtLogin);
+    SetItemText(IDC_CLOSE_NOTE, t.closeNote);
+    SetItemText(IDC_GROUP_NETWORK, t.groupNetwork);
+    SetItemText(IDC_NETWORK, t.networkButton);
+
+    wchar_t version[600];
+    swprintf_s(version, t.aboutText, TUMON_VERSION_STRING);
+    std::wstring about = version;
+    if (tumon::RtspSource::Supported()) about += std::wstring(L"\r\n") + t.aboutFfmpeg;
+    about += std::wstring(L"\r\n\r\n") + t.aboutKeys;
+    SetItemText(IDC_ABOUT_LABEL, t.aboutLabel);
+    SetItemText(IDC_ABOUT, about.c_str());
+    SetItemText(IDC_RELEASES, t.releasesButton);
+    SetItemText(IDC_PRIVACY, t.privacyButton);
+    SetItemText(IDC_NOTICES, t.noticesButton);
+
+    HWND language = Item(IDC_LANG);
     ComboBox_ResetContent(language);
     ComboBox_AddString(language, t.languageAuto);
     ComboBox_AddString(language, L"English");
     ComboBox_AddString(language, L"Bahasa Indonesia");
     ComboBox_SetCurSel(language, g_app.settings.language == L"en" ? 1 : g_app.settings.language == L"id" ? 2 : 0);
+    UpdateNetworkButtons();
     UpdateButtons();
     ShowStatus(false);
     UpdatePreview();
@@ -313,7 +508,7 @@ void ApplyTexts() {
 
 // The chosen entry of the source list, or nullptr.
 const Source* SelectedSource() {
-    HWND combo = GetDlgItem(g_app.window, IDC_CAMERA);
+    HWND combo = Item(IDC_CAMERA);
     const int index = ComboBox_GetCurSel(combo);
     if (index < 0 || static_cast<size_t>(index) >= g_app.sources.size()) return nullptr;
     return &g_app.sources[index];
@@ -371,12 +566,13 @@ void RefreshSources() {
         sources.push_back({tumon::SourceKind::Window, label, L"", nullptr, window.window});
     }
 
-    HWND combo = GetDlgItem(g_app.window, IDC_CAMERA);
+    HWND combo = Item(IDC_CAMERA);
     ComboBox_ResetContent(combo);
     for (const Source& source : sources) ComboBox_AddString(combo, source.label.c_str());
     if (selected < 0 && !sources.empty()) selected = 0;
     ComboBox_SetCurSel(combo, selected);
     g_app.sources = std::move(sources);
+    UpdateNetworkButtons();
     UpdateButtons();
     ShowStatus(false);
 }
@@ -494,6 +690,34 @@ void StartSending() {
     UpdatePreview();
 }
 
+// The user chose another source, in the window or in the tray menu.
+void SourceChosen() {
+    UpdateNetworkButtons();
+    if (!SelectedSource()) return;
+    const Source source = *SelectedSource();
+    RememberSource(source);
+    if (!g_app.sending) return;
+    // Camera to camera switches at once. Anything involving a screen or window stops first: arrowing through the list
+    // must never share things one after another. A network camera needs Start too: arrowing past it must not open a
+    // connection.
+    if (source.kind == tumon::SourceKind::Camera && g_app.sendingKind == tumon::SourceKind::Camera) {
+        StartSending();
+    } else {
+        StopSending();
+        SayStatus(g_app.text->statusSourceChanged);
+    }
+}
+
+void NetworkSettings() {
+    // A change takes effect at once if the network camera is being sent.
+    if (EditNetworkCamera() && g_app.sending && g_app.sendingKind == tumon::SourceKind::Network) {
+        if (g_app.settings.networkAddress.empty()) StopSending();
+        else StartSending();
+    }
+}
+
+void OpenWeb(const wchar_t* address) { ShellExecuteW(g_app.window, L"open", address, nullptr, nullptr, SW_SHOWNORMAL); }
+
 void ShowMainWindow() {
     ShowWindow(g_app.window, SW_SHOW);
     ShowWindow(g_app.window, SW_RESTORE);
@@ -509,16 +733,74 @@ void HideToTray() {
     }
 }
 
+// A window title as menu text: "&" is shown as itself and long titles are cut.
+std::wstring MenuLabel(const std::wstring& label) {
+    std::wstring out;
+    for (size_t i = 0; i < label.size() && i < 60; ++i) {
+        out += label[i];
+        if (label[i] == L'&') out += L'&';
+    }
+    if (label.size() > 60) out += L"...";
+    return out;
+}
+
 void TrayMenu(int x, int y) {
+    // Screens and windows come and go: show what is there now. Not while the network dialog or another one is open.
+    if (IsWindowEnabled(g_app.window) && !g_app.sending) RefreshSources();
+
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_STRING, IDM_TRAY_OPEN, g_app.text->trayOpen);
     AppendMenuW(menu, MF_STRING, IDM_TRAY_STARTSTOP, g_app.sending ? g_app.text->stop : g_app.text->start);
+
+    // Choosing here follows the same rules as the list: a screen or window is not shared until Start is chosen.
+    HMENU sources = CreatePopupMenu();
+    const int current = ComboBox_GetCurSel(Item(IDC_CAMERA));
+    const int count = static_cast<int>(g_app.sources.size());
+    for (int i = 0; i < count && i <= IDM_TRAY_SOURCE_LAST - IDM_TRAY_SOURCE_FIRST; ++i) {
+        AppendMenuW(sources, MF_STRING, IDM_TRAY_SOURCE_FIRST + i, MenuLabel(g_app.sources[i].label).c_str());
+        if (i == current) {
+            CheckMenuRadioItem(sources, IDM_TRAY_SOURCE_FIRST, IDM_TRAY_SOURCE_FIRST + i, IDM_TRAY_SOURCE_FIRST + i,
+                               MF_BYCOMMAND);
+        }
+    }
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sources), g_app.text->traySource);
+    AppendMenuW(menu, MF_STRING, IDM_TRAY_SETTINGS, g_app.text->traySettings);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDM_TRAY_EXIT, g_app.text->trayExit);
     SetMenuDefaultItem(menu, IDM_TRAY_OPEN, FALSE);
     SetForegroundWindow(g_app.window);  // so the menu closes when focus moves away
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, x, y, 0, g_app.window, nullptr);
     DestroyMenu(menu);
+}
+
+// The pages only pass their controls' messages on to the main window.
+INT_PTR CALLBACK PageDialog(HWND page, UINT message, WPARAM wParam, LPARAM lParam) {
+    switch (message) {
+        case WM_INITDIALOG:
+            return FALSE;
+        case WM_COMMAND:
+        case WM_DRAWITEM:
+            SendMessageW(GetParent(page), message, wParam, lParam);
+            return TRUE;
+    }
+    return FALSE;
+}
+
+// Creates the pages and puts them right after the tabs in the Tab key order.
+void CreatePages(HWND window) {
+    const HWND tabs = GetDlgItem(window, IDC_TABS);
+    RECT strip{};
+    GetWindowRect(tabs, &strip);
+    MapWindowPoints(HWND_DESKTOP, window, reinterpret_cast<POINT*>(&strip), 2);
+    HWND after = tabs;
+    for (int i = 0; i < kPages; ++i) {
+        const HWND page = CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(kPageIds[i]), window, PageDialog, 0);
+        RECT gap{0, 0, 0, 2};
+        MapDialogRect(window, &gap);
+        SetWindowPos(page, after, strip.left, strip.bottom + gap.bottom, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        g_app.pages[i] = page;
+        after = page;
+    }
 }
 
 INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -535,14 +817,17 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     switch (message) {
         case WM_INITDIALOG: {
             g_app.window = window;
+            CreatePages(window);
             SendMessageW(window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(AppIcon(false)));
             SendMessageW(window, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(AppIcon(true)));
             TrayAdd();
-            CheckDlgButton(window, IDC_AUTOSTART, g_app.settings.startSendingOnOpen ? BST_CHECKED : BST_UNCHECKED);
-            CheckDlgButton(window, IDC_RUNATLOGIN, tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
-            CheckDlgButton(window, IDC_SHOWPREVIEW, g_app.settings.showPreview ? BST_CHECKED : BST_UNCHECKED);
+            Button_SetCheck(Item(IDC_AUTOSTART), g_app.settings.startSendingOnOpen ? BST_CHECKED : BST_UNCHECKED);
+            Button_SetCheck(Item(IDC_RUNATLOGIN), tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
+            Button_SetCheck(Item(IDC_SHOWPREVIEW), g_app.settings.showPreview ? BST_CHECKED : BST_UNCHECKED);
             RefreshSources();
             ApplyTexts();
+            ApplyHeaderStyle();
+            ShowTab(0);
             // Only a camera starts by itself. A screen or window is shared only when the user presses Start.
             if (g_app.settings.startSendingOnOpen && g_app.installed && SelectedSource() &&
                 (SelectedSource()->kind == tumon::SourceKind::Camera ||
@@ -553,6 +838,14 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         }
 
         case WM_COMMAND:
+            if (LOWORD(wParam) >= IDM_TRAY_SOURCE_FIRST && LOWORD(wParam) <= IDM_TRAY_SOURCE_LAST) {
+                const int index = LOWORD(wParam) - IDM_TRAY_SOURCE_FIRST;
+                if (static_cast<size_t>(index) < g_app.sources.size() && index != ComboBox_GetCurSel(Item(IDC_CAMERA))) {
+                    ComboBox_SetCurSel(Item(IDC_CAMERA), index);
+                    SourceChosen();
+                }
+                return TRUE;
+            }
             switch (LOWORD(wParam)) {
                 case IDC_STARTSTOP:
                 case IDM_TRAY_STARTSTOP:
@@ -563,48 +856,30 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     RefreshSources();
                     return TRUE;
                 case IDC_CAMERA:
-                    if (HIWORD(wParam) == CBN_SELCHANGE && SelectedSource()) {
-                        const Source source = *SelectedSource();
-                        RememberSource(source);
-                        if (g_app.sending) {
-                            // Camera to camera switches at once. Anything involving a screen or window stops first:
-                            // arrowing through the list must never share things one after another.
-                            // A network camera needs Start too: arrowing past it must not open a connection.
-                            if (source.kind == tumon::SourceKind::Camera && g_app.sendingKind == tumon::SourceKind::Camera) {
-                                StartSending();
-                            } else {
-                                StopSending();
-                                SetDlgItemTextW(window, IDC_STATUS, g_app.text->statusSourceChanged);
-                                Announce(window, g_app.text->statusSourceChanged);
-                            }
-                        }
-                    }
+                    if (HIWORD(wParam) == CBN_SELCHANGE) SourceChosen();
                     return TRUE;
                 case IDC_AUTOSTART:
-                    g_app.settings.startSendingOnOpen = IsDlgButtonChecked(window, IDC_AUTOSTART) == BST_CHECKED;
+                    g_app.settings.startSendingOnOpen = Button_GetCheck(Item(IDC_AUTOSTART)) == BST_CHECKED;
                     tumon::SaveSettings(g_app.settings);
                     return TRUE;
                 case IDC_RUNATLOGIN: {
-                    const bool wanted = IsDlgButtonChecked(window, IDC_RUNATLOGIN) == BST_CHECKED;
+                    const bool wanted = Button_GetCheck(Item(IDC_RUNATLOGIN)) == BST_CHECKED;
                     tumon::SetRunAtLogin(wanted);
-                    CheckDlgButton(window, IDC_RUNATLOGIN, tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
+                    Button_SetCheck(Item(IDC_RUNATLOGIN), tumon::IsRunAtLogin() ? BST_CHECKED : BST_UNCHECKED);
                     return TRUE;
                 }
                 case IDC_NETWORK:
-                    // A change takes effect at once if the network camera is being sent.
-                    if (EditNetworkCamera() && g_app.sending && g_app.sendingKind == tumon::SourceKind::Network) {
-                        if (g_app.settings.networkAddress.empty()) StopSending();
-                        else StartSending();
-                    }
+                case IDC_VIDEO_NETWORK:
+                    NetworkSettings();
                     return TRUE;
                 case IDC_SHOWPREVIEW:
-                    g_app.settings.showPreview = IsDlgButtonChecked(window, IDC_SHOWPREVIEW) == BST_CHECKED;
+                    g_app.settings.showPreview = Button_GetCheck(Item(IDC_SHOWPREVIEW)) == BST_CHECKED;
                     tumon::SaveSettings(g_app.settings);
                     UpdatePreview();
                     return TRUE;
                 case IDC_LANG:
                     if (HIWORD(wParam) == CBN_SELCHANGE) {
-                        const int index = ComboBox_GetCurSel(GetDlgItem(window, IDC_LANG));
+                        const int index = ComboBox_GetCurSel(Item(IDC_LANG));
                         g_app.settings.language = index == 1 ? L"en" : index == 2 ? L"id" : L"auto";
                         tumon::SaveSettings(g_app.settings);
                         g_app.text = ChooseLanguage(g_app.settings.language);
@@ -612,8 +887,21 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                         if (!g_app.sending) RefreshSources();  // screen and window labels are translated
                     }
                     return TRUE;
+                case IDC_RELEASES:
+                    OpenWeb(L"https://github.com/SkillsHUB-Electronics/tumon/releases");
+                    return TRUE;
+                case IDC_PRIVACY:
+                    OpenWeb(L"https://github.com/SkillsHUB-Electronics/tumon/blob/main/PRIVACY.md");
+                    return TRUE;
+                case IDC_NOTICES:
+                    OpenWeb(L"https://github.com/SkillsHUB-Electronics/tumon/blob/main/THIRD_PARTY_NOTICES.md");
+                    return TRUE;
                 case IDM_TRAY_OPEN:
                     ShowMainWindow();
+                    return TRUE;
+                case IDM_TRAY_SETTINGS:
+                    ShowMainWindow();
+                    ShowTab(1);
                     return TRUE;
                 case IDC_EXIT:
                 case IDM_TRAY_EXIT:
@@ -624,6 +912,30 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                     return TRUE;
             }
             break;
+
+        case WM_NOTIFY: {
+            const NMHDR& header = *reinterpret_cast<const NMHDR*>(lParam);
+            if (header.idFrom == IDC_TABS && header.code == TCN_SELCHANGE) {
+                ShowTab(TabCtrl_GetCurSel(header.hwndFrom));
+                return TRUE;
+            }
+            if (header.idFrom == IDC_STARTSTOP && header.code == NM_CUSTOMDRAW) {
+                SetWindowLongPtrW(window, DWLP_MSGRESULT, DrawMainButton(*reinterpret_cast<const NMCUSTOMDRAW*>(lParam)));
+                return TRUE;
+            }
+            break;
+        }
+
+        // The dialog manager rescales the controls itself; the header's own fonts and icon follow afterwards.
+        case WM_DPICHANGED:
+            PostMessageW(window, WM_APP_RESTYLE, 0, 0);
+            break;
+
+        case WM_APP_RESTYLE:
+            ApplyHeaderStyle();
+            FitTabStrip();
+            UpdatePreview();
+            return TRUE;
 
         case WM_CLOSE:
             HideToTray();
@@ -642,16 +954,14 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 const std::wstring text = DescribeStatus();
                 g_app.sending = false;
                 UpdateButtons();
-                SetDlgItemTextW(window, IDC_STATUS, text.c_str());
-                Announce(window, text);
+                SayStatus(text);
                 UpdatePreview();
                 return TRUE;
             }
             // A closed window ends the sharing: the user chooses again and presses Start.
             if (status->state == tumon::FeederState::CameraMissing && g_app.sendingKind == tumon::SourceKind::Window) {
                 StopSending();
-                SetDlgItemTextW(window, IDC_STATUS, g_app.text->statusWindowGone);
-                Announce(window, g_app.text->statusWindowGone);
+                SayStatus(g_app.text->statusWindowGone);
                 return TRUE;
             }
             ShowStatus(changed);  // announce changes of state, not the picture count every two seconds
@@ -664,7 +974,7 @@ INT_PTR CALLBACK MainDialog(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 std::lock_guard<std::mutex> hold(g_preview.lock);
                 g_preview.pending = false;
             }
-            InvalidateRect(GetDlgItem(window, IDC_PREVIEW), nullptr, FALSE);
+            InvalidateRect(Item(IDC_PREVIEW), nullptr, FALSE);
             return TRUE;
         }
 
@@ -721,7 +1031,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR c
         return 0;
     }
 
-    INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES};
+    INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_TAB_CLASSES};
     InitCommonControlsEx(&controls);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) || FAILED(MFStartup(MF_VERSION))) {
         MessageBoxW(nullptr, L"Tumon could not start Windows Media Foundation.", L"Tumon", MB_ICONERROR);
@@ -737,6 +1047,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR c
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        // Ctrl+Tab changes the tab and F5 reloads the sources, wherever the focus is in the window.
+        if (msg.message == WM_KEYDOWN && (msg.hwnd == window || IsChild(window, msg.hwnd))) {
+            if (msg.wParam == VK_TAB && GetKeyState(VK_CONTROL) < 0) {
+                ShowTab((g_app.tab + (GetKeyState(VK_SHIFT) < 0 ? kPages - 1 : 1)) % kPages);
+                continue;
+            }
+            if (msg.wParam == VK_F5) {
+                RefreshSources();
+                continue;
+            }
+        }
         if (!IsDialogMessageW(window, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
