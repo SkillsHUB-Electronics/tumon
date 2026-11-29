@@ -7,6 +7,13 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Verified
+- `v0.4.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge commit,
+  with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the local files.
+- The published installer is the file installed on the build PC (the 21 compared program files match the build). Before
+  the last change the user reported that it works, including in TeamTalk; after it, that the focus outline behaves
+  correctly. Not done before publishing: a screen reader, high contrast, a PC that never had Tumon, uninstalling 0.4.0.
+
 ## [0.4.0] - 2026-11-29
 
 Released as a normal release on the maintainer's instruction; the installer is not code-signed. Known limitations are in

@@ -38,13 +38,13 @@ Key facts that are easy to miss:
   the user moved to Qt after trying a prototype, replacing the Win32 app of 0.1.0 to 0.3.0; get Qt with
   `packaging/qt/get-qt.ps1`), the feeder engine is `cpp/src/feeder` (shared with the
   console tool), the installer is Inno Setup (`packaging/windows/installer.iss`; compiled; install, upgrade and uninstall
-  verified on the author's PC, unsigned). **v0.1.0, v0.2.0 and v0.3.0 are published as GitHub pre-releases** (2026-11-28
-  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.3.0
-  installer is the file that was installed on the build PC; releases that ship FFmpeg must attach its source
+  verified on the author's PC, unsigned). **v0.1.0 to v0.3.0 are GitHub pre-releases and v0.4.0 a normal release** (2026-11-28
+  to 2026-11-29, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.4.0
+  installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
-  (`.github/workflows/ci.yml`) builds on Windows and runs the seven CTest tests. Built: camera source DLL, tools, app,
+  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the seven CTest tests. Built: camera source DLL, tools, app,
   installer. The app has a preview: it holds the camera
-  open only while Start is on, the window is visible, its *Video* tab is open (after 0.3.0) and *Show preview* is ticked.
+  open only while Start is on, the window is visible, its *Video* tab is open (from 0.4.0) and *Show preview* is ticked.
   The window (maintainer's sketch): header, tab row (Video, Guide, Settings, About), source card,
   preview, status; light (default), dark and system themes; keep high contrast and keyboard behaviour. Not yet tried
   with a screen reader. Planned: effects, phone camera. Do not describe planned things as existing. App strings go into both
