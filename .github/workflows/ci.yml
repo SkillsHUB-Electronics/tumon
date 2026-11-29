@@ -21,10 +21,13 @@ jobs:
           key: ffmpeg-${{ hashFiles('packaging/ffmpeg/**') }}
       - name: Build FFmpeg
         if: steps.ffmpeg.outputs.cache-hit != 'true'
-        run: >
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --x-manifest-root=packaging/ffmpeg
-          --overlay-triplets=packaging/ffmpeg/triplets --triplet x64-windows-tumon
-          --x-install-root=C:\ffmpeg-tumon\installed
+        # The runner image's copy of vcpkg can be older than the pinned baseline, so fetch that commit first.
+        run: |
+          $baseline = (Get-Content packaging/ffmpeg/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          git -C $env:VCPKG_INSTALLATION_ROOT fetch origin $baseline
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --x-manifest-root=packaging/ffmpeg `
+            --overlay-triplets=packaging/ffmpeg/triplets --triplet x64-windows-tumon `
+            --x-install-root=C:\ffmpeg-tumon\installed
       - name: Configure
         run: cmake -S cpp -B build -A x64 -DTUMON_FFMPEG_DIR=C:/ffmpeg-tumon/installed/x64-windows-tumon
       - name: Build (camera DLL, app, tools, tests)
