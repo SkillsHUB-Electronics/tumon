@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="assets/logo/tumon-logo.png" width="180" alt="Tumon logo: a dark blue rounded tile with a white and light blue letter T and a camera lens shape, above the word tumon">
-</p>
-
-<h1 align="center">Tumon</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/tumon-logo-white-360.png">
+    <img src="assets/logo/tumon-logo-360.png" width="200" alt="Tumon">
+  </picture>
+</h1>
 
 <p align="center">
   <b>A virtual camera for Windows 11 that TeamTalk can see and set up by itself.</b>

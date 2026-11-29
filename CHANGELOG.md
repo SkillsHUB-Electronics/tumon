@@ -7,6 +7,10 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- README header in the style of Tapis: the logo with a transparent background is the heading, with a white wordmark on
+  dark pages. `tools/make_logo.py` makes both pictures.
+
 ### Verified
 - `v0.5.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the
