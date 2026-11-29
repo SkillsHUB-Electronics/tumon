@@ -58,10 +58,10 @@ Key facts that are easy to miss:
 - **Presentation mode (released in 0.5.0):** its own tab; over a screen, window or network source a second camera is
   drawn into a corner (`cpp/src/feeder/pip.*`, read on its own thread, on only while the main source is, never keeps an
   old picture). The maintainer confirmed it with a real camera and in TeamTalk; CPU use is not measured.
-- **Update notice (not yet released):** off by default; `cpp/app/update_check.*` asks GitHub for the latest release
+- **Update notice (0.6.0, prepared, not yet published):** off by default; `cpp/app/update_check.*` asks GitHub for the latest release
   with WinHTTP and only opens the release page (never an address from the answer). `TUMON_PRETEND_VERSION` tries the
   notice.
-- **Effects stage A (not yet released):** `cpp/src/feeder/effects.*` (mirror, flip, turn, zoom, colour, name label)
+- **Effects stage A (0.6.0, prepared, not yet published):** `cpp/src/feeder/effects.*` (mirror, flip, turn, zoom, colour, name label)
   and *Pause video* (closes the source, sends a cover). Background blur and virtual background (stage B) are not
   built: choose a segmentation model and runtime, checking the licence, and ask before downloading anything.
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from
