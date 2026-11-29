@@ -45,6 +45,9 @@ public:
     Preview();
     void SetPicture(const QImage& picture);
     void SetCaption(const QString& caption);
+    // Presentation mode, while there is no live picture: marks where the small camera will be. corner and size as in
+    // feeder/pip.h.
+    void SetGuide(bool show, const QString& label, int corner, int size);
 
 protected:
     void paintEvent(QPaintEvent*) override;
@@ -53,6 +56,10 @@ private:
     QImage art_;
     QImage live_;
     QString caption_;
+    bool guide_ = false;
+    QString guideLabel_;
+    int guideCorner_ = 3;
+    int guideSize_ = 1;
 };
 
 }  // namespace tumon::ui

@@ -14,6 +14,8 @@ sends data anywhere.*
   *Start*, the window is visible and *Show preview* is ticked, the camera is on even if no other program uses it.
   (From 0.4.0 the *Video* tab must also be the open one.) Hiding or minimizing the window, pressing *Stop* or unticking the box ends that. The preview is only drawn on your
   screen; it is not saved or sent anywhere.
+- **Presentation mode (next version).** If you turn it on, your camera is also on while a screen, window or network
+  picture is sent or previewed, and its picture appears in a corner of what others see. It is never saved.
 - **Screen and window sharing (from 0.3.0).** When you choose a screen or window and press *Start*,
   everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever
   sees your video. Sharing never starts by itself, ends when you press *Stop* or close the shared window, and window

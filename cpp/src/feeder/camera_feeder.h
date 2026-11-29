@@ -14,6 +14,8 @@
 #include <thread>
 #include <vector>
 
+#include "pip.h"
+
 namespace tumon {
 
 // Names of the cameras that can be used as a source (every Media Foundation camera except Tumon Camera itself).
@@ -36,6 +38,11 @@ struct FeederOptions {
     UINT32 height = 720;
     UINT32 fps = 30;
     bool always = false;  // keep the real camera open even when nobody uses Tumon Camera
+    // Presentation mode, for a screen, window or network source: this camera's picture (name as from
+    // ListSourceCameras()) is drawn into a corner. Empty for none. It is open only while the main source is.
+    std::wstring insetCamera;
+    Corner insetCorner = Corner::BottomRight;
+    InsetSize insetSize = InsetSize::Medium;
     // For a preview: called on the feeder thread with each YUY2 picture while SetPreview(true). It must return
     // quickly and must not wait for the thread that calls Stop().
     std::function<void(const uint8_t* yuy2, int width, int height, int stride)> onPicture;
@@ -60,6 +67,7 @@ struct FeederStatus {
     HRESULT error = S_OK;
     uint64_t sent = 0;
     bool minimized = false;  // the captured window is minimized: the picture does not change
+    bool insetProblem = false;  // presentation mode: the small camera cannot be used, only the main picture is sent
 };
 
 class CameraFeeder {
@@ -77,6 +85,11 @@ public:
     bool Running() const { return running_; }
     // While true, the real camera stays open (even with no program using Tumon Camera) and onPicture is called.
     void SetPreview(bool wanted) { preview_ = wanted; }
+    // Moves or resizes the small picture while sending.
+    void SetInsetLayout(Corner corner, InsetSize size) {
+        insetCorner_ = static_cast<int>(corner);
+        insetSize_ = static_cast<int>(size);
+    }
 
 private:
     void Run(FeederOptions options, Callback callback);
@@ -85,6 +98,8 @@ private:
     std::atomic<bool> stop_{false};
     std::atomic<bool> running_{false};
     std::atomic<bool> preview_{false};
+    std::atomic<int> insetCorner_{static_cast<int>(Corner::BottomRight)};
+    std::atomic<int> insetSize_{static_cast<int>(InsetSize::Medium)};
 };
 
 }  // namespace tumon

@@ -72,6 +72,8 @@ cameras but not pure DirectShow filters, and a listed camera must **start** with
 - [ ] Say in text whether anyone is in the picture, for users who cannot see the preview.
 - [ ] Screen and window sources: built, checked with a test window; a chosen source shows in the preview and in
   TeamTalk (user reports). Still: check readability, CPU use and screen-reader use of the source list.
+- [ ] Presentation mode (camera in a corner): built, unit-tested, and the corner picture checked with a real camera
+  (user report). Still: TeamTalk, readability of the main picture, CPU use, mirroring.
 - [ ] RTSP camera source: built with FFmpeg and checked against a local test camera. Still: a real Tapo camera, TeamTalk,
   delay and CPU use, reconnecting after the camera or Wi-Fi drops, H.265, and attaching FFmpeg's source to the release.
 - [x] Fallback picture when no source is active: the Tumon artwork with a turning circle (automated tests; seen in

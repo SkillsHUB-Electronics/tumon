@@ -18,6 +18,11 @@ struct Settings {
     std::wstring language = L"auto";     // "auto", "en" or "id"
     std::wstring theme = L"light";       // "light", "dark" or "system"
     bool trayHintShown = false;          // the "still running" balloon was shown once
+    // Presentation mode: a camera drawn into a corner of a screen, window or network picture.
+    bool presentation = false;
+    std::wstring insetCamera;
+    int insetCorner = 3;  // 0 top left, 1 top right, 2 bottom left, 3 bottom right
+    int insetSize = 1;    // 0 small, 1 medium, 2 large
     bool showPreview = true;             // show the camera picture in the window while sending
 };
 
