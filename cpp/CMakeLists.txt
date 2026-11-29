@@ -58,7 +58,7 @@ add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/feeder/scr
 target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32 user32 d3d11 dwmapi windowsapp)
 # C++/WinRT headers include <experimental/coroutine> in C++17, which newer compilers reject unless this is defined.
 # No coroutines are used here; revisit when moving to C++20.
-set_source_files_properties(src/feeder/screen_capture.cpp PROPERTIES
+set_source_files_properties(src/feeder/screen_capture.cpp app/text_scale.cpp PROPERTIES
                             COMPILE_DEFINITIONS _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 if(TUMON_RTSP)
     target_compile_definitions(tumon_feeder_core PUBLIC TUMON_WITH_RTSP)
