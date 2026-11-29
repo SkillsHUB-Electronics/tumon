@@ -19,7 +19,7 @@
   Tumon logo with a turning circle (version 0.1.0 shows colour bars instead).
 - Another app may be using the physical webcam exclusively; close it, or choose a different source.
 
-## Sharing a screen or window (next version)
+## Sharing a screen or window
 
 - A yellow border around the screen or window is Windows showing that it is being captured.
 - Black picture: some video services protect their picture from capture; Tumon cannot change that.
@@ -28,7 +28,7 @@
   video size and bitrate in TeamTalk.
 - No sound: Tumon sends pictures only.
 
-## Network (RTSP) camera does not connect (next version)
+## Network (RTSP) camera does not connect
 
 - Use the camera's own account, not the maker's cloud login. TP-Link Tapo: create it in the Tapo app under the camera's
   *Advanced Settings › Camera Account*; the address is `rtsp://CAMERA-IP:554/stream1` (or `stream2`, lighter).

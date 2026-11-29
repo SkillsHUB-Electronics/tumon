@@ -1,6 +1,6 @@
 # Privacy
 
-*For Tumon 0.2.0, which sends nothing off the PC by itself (the next version can connect to a network camera, below). This page is updated before any version that
+*For Tumon 0.3.0, which sends nothing off the PC by itself (it can connect to a network camera you set up, below). This page is updated before any version that
 sends data anywhere.*
 
 - **Video is processed on your PC.** Frames from your cameras are passed from the Tumon app to the virtual
@@ -10,15 +10,15 @@ sends data anywhere.*
   It does not go through any server of ours.
 - **The real camera is on only while it is needed.** Tumon opens your webcam or laptop camera only while some
   program is actually using Tumon Camera, and closes it again afterwards, so the camera's light is off otherwise.
-- **Preview (next version, not in 0.2.0).** The app can show your camera in its window. While you have pressed
+- **Preview (from 0.3.0).** The app can show your camera in its window. While you have pressed
   *Start*, the window is visible and *Show preview* is ticked, the camera is on even if no other program uses it.
   Hiding or minimizing the window, pressing *Stop* or unticking the box ends that. The preview is only drawn on your
   screen; it is not saved or sent anywhere.
-- **Screen and window sharing (next version, not in 0.2.0).** When you choose a screen or window and press *Start*,
+- **Screen and window sharing (from 0.3.0).** When you choose a screen or window and press *Start*,
   everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever
   sees your video. Sharing never starts by itself, ends when you press *Stop* or close the shared window, and window
   titles are not saved.
-- **Network (RTSP) cameras (next version, not in 0.2.0).** Only if you set one up and use it, Tumon connects over
+- **Network (RTSP) cameras (from 0.3.0).** Only if you set one up and use it, Tumon connects over
   your network to the address you typed and receives that camera's video. Nothing goes to a server of ours. The
   address and user name are stored in your Windows user's registry and the password is stored there encrypted with
   Windows data protection. Plain RTSP is not encrypted on the network.

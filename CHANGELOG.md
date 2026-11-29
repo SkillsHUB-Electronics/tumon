@@ -7,21 +7,27 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+Preview (pre-release, installer not code-signed). Known limitations are in
+[the release notes](docs/release-notes/v0.3.0.md).
+
 ### Added
 - **Network (RTSP) cameras**, such as an IP or CCTV camera, with FFmpeg 9.1 built as LGPL DLLs
   ([ADR 0004](docs/decisions/0004-rtsp-with-ffmpeg.md)). A *Network camera settings* dialog takes the address, user name
   and password (stored encrypted); `tumon_feeder --rtsp` does the same from a console. Tested only against the local
   test camera `tools/rtsp_test_server.py` (right password, wrong password, nothing listening). **Not yet tested with a
   real camera or in TeamTalk.** First picture after about 3 seconds in that test.
-- CI now builds FFmpeg from the pinned recipe (cached). Not yet run on GitHub.
+- CI builds FFmpeg from the pinned recipe (cached) and passes on GitHub with it. It first moves the runner's vcpkg to
+  the pinned baseline, and `screen_capture.cpp` silences the newer compiler's experimental-coroutine error.
 - **Share a screen or a window.** The source list now offers cameras, screens and open windows (a browser, a
   presentation), captured with Windows.Graphics.Capture and sent as Tumon Camera at 1280x720
   ([ADR 0003](docs/decisions/0003-screen-and-window-sources.md)). A screen or window is shared only after pressing
   *Start*; switching to or from one stops sending; closing the shared window stops sending; window titles are not saved.
   `tumon_feeder` has `--screen N` and `--window TITLE`. Checked with the new `bgra_fit` unit test and with
   `tumon_capture_test`, which captures a window it creates itself (correct colours, about 30 pictures per second,
-  a closed window reported). In the app, run from a build folder, the chosen window or screen shows in the preview (user-reported). **Not yet
-  reported: how it looks and reads in TeamTalk.**
+  a closed window reported). In the app, run from a build folder, the chosen window or screen shows in the preview (user-reported). Later seen in
+  TeamTalk (see *Verified*); how readable it is there was not reported.
 - **Preview in the app window.** After *Start*, `Tumon.exe` shows what the camera sees, next to the controls, even
   before any program uses Tumon Camera. A *Show preview* check box (on by default) turns it off. The camera is held open
   for the preview only while the window is visible; hiding or minimizing it releases the camera unless another program
@@ -33,6 +39,14 @@ All notable changes to Tumon are listed here. The format follows
   anyone is in frame), which [docs/accessibility.md](docs/accessibility.md) asks for.
 
 ### Verified
+- A clean 0.3.0 build on the build PC: the seven CTest tests, `tumon_rtsp_test` against the local test camera (right
+  password, wrong password, nothing listening) and `tumon_capture_test` pass; the installer compiles; the FFmpeg DLLs
+  report LGPL 2.1 or later.
+- The 0.3.0 installer was installed on the build PC: one uninstall entry "Tumon version 0.3.0", and the installed
+  program files and DLLs match the build. The user reports that it works well (which sources were tried was not
+  reported).
+- With that installation a shared screen or window shows in TeamTalk (user-reported; which of the two, and how
+  readable text is, were not reported).
 - `v0.2.0` published as a GitHub pre-release (2026-11-28, on the maintainer's instruction), tag on the merge commit,
   asset digest equal to the local installer.
 - A 0.2.0 build made before the merge (same source) was installed over the previous install on the build PC: one
@@ -262,6 +276,7 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SkillsHUB-Electronics/tumon/releases/tag/v0.1.0
