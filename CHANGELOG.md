@@ -7,6 +7,11 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-30
+
+Screen-reader fixes. Installer: `Tumon-Setup-0.7.1.exe` (not code-signed). See
+[the release notes](docs/release-notes/v0.7.1.md).
+
 ### Fixed
 - Screen readers are now told when sending stops because the source changed or the shared window closed, and when
   another Tumon program is already sending. These messages were shown but not announced.
@@ -16,6 +21,8 @@ All notable changes to Tumon are listed here. The format follows
 - [A screen-reader test walk](docs/testing-screen-readers.md).
 
 ### Verified
+- The 0.7.1 installer was installed over 0.7.0 on the build PC (the 22 compared program files match the build); the
+  maintainer reported that it works well.
 - The maintainer tried the build with Narrator and reported that it works well (not the full walk; no NVDA or JAWS).
 - `v0.7.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the
@@ -422,7 +429,8 @@ it was built, including findings that were later corrected.
   `TeamTalk5.dll` (with the caveat that they do not prove camera-path support), and a "YUY2 first, modest
   resolution" working assumption.
 
-[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/SkillsHUB-Electronics/tumon/compare/v0.5.0...v0.5.1
