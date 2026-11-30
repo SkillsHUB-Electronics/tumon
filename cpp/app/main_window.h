@@ -95,7 +95,7 @@ private:
     bool EditNetworkCamera();
 
     void StartSending();
-    void StopSending();
+    void StopSending(bool announce = true);
     void OnStatus(const FeederStatus& status);
     void OnPicture(const uint8_t* yuy2, int width, int height, int stride);
 
@@ -110,7 +110,7 @@ private:
     std::wstring PreviewCaption() const;
     const wchar_t* StateWord() const;
     void ShowStatus(bool announce);
-    void SayStatus(const std::wstring& message);
+    void SayStatus(const std::wstring& message, bool announce);
     void Quit();
     // Hands the effects, the name and (when paused) the cover picture to the engine.
     void ApplyFinishing();

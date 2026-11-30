@@ -21,6 +21,8 @@ requirements from the first version. They are acceptance criteria, not polish.
 
 ## How to test
 
+Follow [the screen-reader test walk](testing-screen-readers.md).
+
 - Narrator (built in): walk through every screen with the keyboard only.
 - NVDA (free) as a second reader; JAWS when a licensed machine is available.
 - Windows high-contrast themes and 200% text scaling.
@@ -35,6 +37,11 @@ requirements from the first version. They are acceptance criteria, not polish.
   was not changed, so following a change while running is not yet tried).
 - **Not yet checked:** what Narrator, NVDA or JAWS actually say, status announcements, high-contrast themes, the
   network camera dialog, the tray menu and the installer.
+
+Checked after 0.7.0 (one PC, UI Automation only, nothing heard): the tree of all six tabs; status messages that were
+shown without being announced, and two incomplete names, were fixed. The maintainer then tried the build with Narrator, following a
+short list (Tab and tabs, Start, changing the source while sending, high contrast), and reported that it works well.
+Which steps were done was not recorded; NVDA, JAWS, the full walk and a daily screen-reader user are still to come.
 
 ## Known risks
 

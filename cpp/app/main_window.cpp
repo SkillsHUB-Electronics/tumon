@@ -948,7 +948,7 @@ void MainWindow::Retranslate() {
     for (int i = 0; i < 4; ++i) rotate_[i]->setAccessibleName(Plain(t.rotateLabel) + " " + rotate_[i]->text());
     for (int i = 0; i < 6; ++i) {
         sliderLabel_[i]->setText(T(t.sliders[i]));
-        slider_[i]->setAccessibleName(T(t.sliders[i]));
+        slider_[i]->setAccessibleName(i == 0 ? T(t.sliders[i]) + " (%)" : T(t.sliders[i]));  // zoom has a unit
     }
     lowLight_->setText(T(t.lowLight));
     nameLabel_->setText(T(t.nameLabel));
@@ -971,7 +971,10 @@ void MainWindow::Retranslate() {
     language_->setItemText(0, T(t.languageAuto));
     themeLabel_->setText(T(t.themeLabel));
     const wchar_t* themes[3] = {t.themeLight, t.themeDark, t.themeSystem};
-    for (int i = 0; i < 3; ++i) themeButton_[i]->setText(T(themes[i]));
+    for (int i = 0; i < 3; ++i) {
+        themeButton_[i]->setText(T(themes[i]));
+        themeButton_[i]->setAccessibleName(Plain(t.themeLabel) + " " + Plain(themes[i]));
+    }
     background_->setText(T(t.groupBackground));
     autoStart_->setText(T(t.autoStart));
     runAtLogin_->setText(T(t.runAtLogin));
@@ -1165,8 +1168,8 @@ void MainWindow::SourceChosen() {
     if (source.kind == SourceKind::Camera && sendingKind_ == SourceKind::Camera) {
         StartSending();
     } else {
-        StopSending();
-        SayStatus(text_->statusSourceChanged);
+        StopSending(false);
+        SayStatus(text_->statusSourceChanged, true);
     }
 }
 
@@ -1277,7 +1280,8 @@ void MainWindow::StartSending() {
     UpdatePreview();
 }
 
-void MainWindow::StopSending() {
+// announce is false when the caller says why it stopped.
+void MainWindow::StopSending(bool announce) {
     ++session_;
     feeder_.Stop();
     SetWindowDisplayAffinity(reinterpret_cast<HWND>(winId()), WDA_NONE);
@@ -1289,7 +1293,7 @@ void MainWindow::StopSending() {
     shownState_ = FeederState::Stopped;
     SetIcons();
     UpdateInsetControls();
-    ShowStatus(true);
+    ShowStatus(announce);
     UpdatePreview();
 }
 
@@ -1308,14 +1312,14 @@ void MainWindow::OnStatus(const FeederStatus& status) {
         sending_ = false;
         paused_ = false;
         SetIcons();
-        SayStatus(message);
+        SayStatus(message, true);
         UpdatePreview();
         return;
     }
     // A closed window ends the sharing: the user chooses again and presses Start.
     if (status.state == FeederState::CameraMissing && sendingKind_ == SourceKind::Window) {
-        StopSending();
-        SayStatus(text_->statusWindowGone);
+        StopSending(false);
+        SayStatus(text_->statusWindowGone, true);
         return;
     }
     ShowStatus(changed);  // announce changes of state, not the picture count every two seconds
@@ -1462,7 +1466,7 @@ const wchar_t* MainWindow::StateWord() const {
     }
 }
 
-void MainWindow::SayStatus(const std::wstring& message) {
+void MainWindow::SayStatus(const std::wstring& message, bool announce) {
     const Strings& t = *text_;
     const wchar_t* word = StateWord();
     // The dot only repeats what the word next to it says.
@@ -1480,14 +1484,15 @@ void MainWindow::SayStatus(const std::wstring& message) {
     pause_->setText(T(paused_ ? t.resume : t.pause));
     pause_->setVisible(sending_);
     pause_->setIcon(Glyph(paused_ ? kGlyphPlay : kGlyphPause, CurrentTheme().text, CurrentTheme().text));
-}
-
-void MainWindow::ShowStatus(bool announce) {
-    SayStatus(DescribeStatus());
+    // A message that is only shown is missed by whoever does not look at the window.
     if (announce) {
         QAccessibleAnnouncementEvent event(this, status_->text());
         QAccessible::updateAccessibility(&event);
     }
+}
+
+void MainWindow::ShowStatus(bool announce) {
+    SayStatus(DescribeStatus(), announce);
 }
 
 // ------------------------------------------------------------------------------------------ window
