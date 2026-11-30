@@ -5,6 +5,7 @@
 | [Architecture](architecture.md) | Contributors | Components, data flow, planned folder layout |
 | [Building from source](building.md) | Contributors | Toolchain and build steps (planned) |
 | [Accessibility](accessibility.md) | Contributors | Keyboard and screen-reader requirements, how to test |
+| [Testing with a screen reader](testing-screen-readers.md) | Testers | Narrator and NVDA walk, high contrast, large text |
 | [Troubleshooting](troubleshooting.md) | Users | Camera not listed, black picture, uninstall |
 | [Releasing](releasing.md) | Maintainers | Version bump, changelog, GitHub release |
 | [Release notes 0.7.0](release-notes/v0.7.0.md) | Users, maintainers | Background blur, replacement and removal; known limitations |

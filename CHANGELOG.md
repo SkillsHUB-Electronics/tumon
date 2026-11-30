@@ -7,7 +7,16 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Screen readers are now told when sending stops because the source changed or the shared window closed, and when
+  another Tumon program is already sending. These messages were shown but not announced.
+- The theme choices are named with their group ("Theme: Light"), and the zoom slider with its unit.
+
+### Added
+- [A screen-reader test walk](docs/testing-screen-readers.md).
+
 ### Verified
+- The maintainer tried the build with Narrator and reported that it works well (not the full walk; no NVDA or JAWS).
 - `v0.7.0` published as a normal GitHub release (2026-11-29, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the
   local files, and GitHub's "latest release" names `v0.7.0`.
