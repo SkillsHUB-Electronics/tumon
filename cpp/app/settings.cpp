@@ -96,6 +96,7 @@ Settings LoadSettings() {
     s.theme = ReadString(key, L"Theme", s.theme);
     s.trayHintShown = ReadBool(key, L"TrayHintShown", s.trayHintShown);
     s.showPreview = ReadBool(key, L"ShowPreview", s.showPreview);
+    s.positionHints = ReadBool(key, L"PositionHints", s.positionHints);
     s.presentation = ReadBool(key, L"Presentation", s.presentation);
     s.insetCamera = ReadString(key, L"InsetCamera", s.insetCamera);
     s.insetCutout = ReadBool(key, L"InsetCutout", s.insetCutout);
@@ -135,6 +136,7 @@ void SaveSettings(const Settings& s) {
     WriteString(key, L"Theme", s.theme);
     WriteBool(key, L"TrayHintShown", s.trayHintShown);
     WriteBool(key, L"ShowPreview", s.showPreview);
+    WriteBool(key, L"PositionHints", s.positionHints);
     WriteBool(key, L"Presentation", s.presentation);
     WriteString(key, L"InsetCamera", s.insetCamera);
     WriteBool(key, L"InsetCutout", s.insetCutout);

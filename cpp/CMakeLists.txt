@@ -53,12 +53,13 @@ target_link_libraries(tumon_vcam_ctl PRIVATE mfplat mf mfuuid mfsensorgroup ole3
 # The feeder engine, shared by the app and the console tool.
 add_library(tumon_feeder_core STATIC src/feeder/camera_feeder.cpp src/feeder/screen_capture.cpp src/feeder/bgra_fit.cpp
             src/feeder/pip.cpp src/feeder/effects.cpp src/feeder/background.cpp src/feeder/segmenter.cpp
-            src/feeder/rtsp_source.cpp src/feeder/rtsp_url.cpp
+            src/feeder/rtsp_source.cpp src/feeder/rtsp_url.cpp src/feeder/framing.cpp src/feeder/face_finder.cpp
             src/source/frame_generator.cpp src/channel/frame_channel.cpp)
 target_link_libraries(tumon_feeder_core PUBLIC mfplat mf mfuuid mfreadwrite ole32 advapi32 user32 d3d11 dwmapi windowsapp)
 # C++/WinRT headers include <experimental/coroutine> in C++17, which newer compilers reject unless this is defined.
 # No coroutines are used here; revisit when moving to C++20.
-set_source_files_properties(src/feeder/screen_capture.cpp app/text_scale.cpp PROPERTIES
+set_source_files_properties(src/feeder/screen_capture.cpp src/feeder/face_finder.cpp app/text_scale.cpp
+                            tests/test_face_finder.cpp PROPERTIES
                             COMPILE_DEFINITIONS _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 if(TUMON_RTSP)
     target_compile_definitions(tumon_feeder_core PUBLIC TUMON_WITH_RTSP)
@@ -180,6 +181,13 @@ add_test(NAME version_compare COMMAND test_version_compare)
 
 add_executable(test_effects tests/test_effects.cpp src/feeder/effects.cpp)
 add_test(NAME effects COMMAND test_effects)
+
+add_executable(test_framing tests/test_framing.cpp src/feeder/framing.cpp)
+add_test(NAME framing COMMAND test_framing)
+
+add_executable(test_face_finder tests/test_face_finder.cpp src/feeder/face_finder.cpp)
+target_link_libraries(test_face_finder PRIVATE ole32 windowsapp)
+add_test(NAME face_finder COMMAND test_face_finder)
 
 add_executable(test_background tests/test_background.cpp src/feeder/background.cpp)
 add_test(NAME background COMMAND test_background)

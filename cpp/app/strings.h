@@ -140,6 +140,17 @@ struct Strings {
     const wchar_t* backgroundProblem;  // added to the status
     const wchar_t* insetCutout;
     const wchar_t* cutoutProblem;      // added to the status
+
+    const wchar_t* positionCheck;
+    const wchar_t* positionKeep;
+    // Dark, no face, move left, move right, move up, move down, closer, back, good, cannot check (FramingHint).
+    const wchar_t* positionHints[10];
+    const wchar_t* positionFaces;  // %d faces; added to a hint
+    const wchar_t* positionChecking;
+    const wchar_t* positionNeedStart;
+    const wchar_t* positionPaused;
+    const wchar_t* positionCameraOnly;
+    const wchar_t* positionWaiting;  // "keep telling me" while the camera is not on
 };
 
 inline const Strings kEnglish = {
@@ -289,6 +300,19 @@ inline const Strings kEnglish = {
     L" The person cannot be found, so the whole camera picture is blurred.",
     L"Remove my &background",
     L" The person cannot be found, so your camera is left out.",
+
+    L"Check my pos&ition",
+    L"&Keep telling me",
+    {L"The picture is very dark. Turn on a light.", L"No face found. Face the camera.", L"Move to your left.",
+     L"Move to your right.", L"Move up, or tilt the camera down.", L"Move down, or tilt the camera up.",
+     L"Come closer to the camera.", L"Move back from the camera.", L"Your position is good.",
+     L"The position cannot be checked on this PC."},
+    L" There are %d faces; this is about the largest.",
+    L"Checking your position...",
+    L"Press Start first, then check your position.",
+    L"Video is paused. Resume it to check your position.",
+    L"Position hints work when the video source is a camera or a network camera.",
+    L"Hints come while the camera is on: show the preview, or start video in TeamTalk.",
 };
 
 inline const Strings kIndonesian = {
@@ -438,6 +462,19 @@ inline const Strings kIndonesian = {
     L" Orangnya tidak dapat ditemukan, jadi seluruh gambar kamera diburamkan.",
     L"Hapus &latar saya",
     L" Orangnya tidak dapat ditemukan, jadi kamera Anda tidak ditampilkan.",
+
+    L"Periksa &posisi saya",
+    L"&Beri tahu terus",
+    {L"Gambarnya sangat gelap. Nyalakan lampu.", L"Wajah tidak ditemukan. Hadapkan wajah ke kamera.",
+     L"Geser ke kiri Anda.", L"Geser ke kanan Anda.", L"Naikkan posisi wajah, atau tundukkan kamera.",
+     L"Turunkan posisi wajah, atau dongakkan kamera.", L"Dekatkan wajah ke kamera.", L"Jauhkan wajah dari kamera.",
+     L"Posisi Anda sudah baik.", L"Posisi tidak dapat diperiksa di PC ini."},
+    L" Ada %d wajah; ini tentang yang terbesar.",
+    L"Memeriksa posisi Anda...",
+    L"Tekan Mulai dulu, lalu periksa posisi Anda.",
+    L"Video sedang dijeda. Lanjutkan dulu untuk memeriksa posisi.",
+    L"Petunjuk posisi bekerja bila sumber videonya kamera atau kamera jaringan.",
+    L"Petunjuk muncul selama kamera menyala: tampilkan pratinjau, atau mulai video di TeamTalk.",
 };
 
 }  // namespace tumon

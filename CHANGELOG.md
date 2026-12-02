@@ -7,6 +7,13 @@ All notable changes to Tumon are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Position hints** (the maintainer reported that they work well with a real camera; not yet checked while TeamTalk
+  has the focus): *Check my position* on the *Video* tab says where to move so
+  that your face is well placed, and *Keep telling me* says it when it changes. Spoken by your screen reader and
+  shown as text, using the face detector in Windows. See
+  [ADR 0007](docs/decisions/0007-spoken-framing-hints.md).
+
 ### Verified
 - `v0.7.1` published as a normal GitHub release (2026-11-30, on the maintainer's instruction), tag on the merge
   commit, with the installer, Qt's source and the three FFmpeg source attachments; all five asset digests equal the

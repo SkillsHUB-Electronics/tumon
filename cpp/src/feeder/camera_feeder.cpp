@@ -13,6 +13,7 @@
 
 #include "../channel/frame_channel.h"
 #include "background.h"
+#include "face_finder.h"
 #include "rtsp_source.h"
 #include "screen_capture.h"
 #include "segmenter.h"
@@ -471,6 +472,7 @@ bool IsTumonCameraInstalled() {
 void CameraFeeder::Start(const FeederOptions& options, Callback callback) {
     Stop();
     SetInsetLayout(options.insetCorner, options.insetSize);
+    framingAsked_ = false;  // never answer a question from before
     stop_ = false;
     running_ = true;
     thread_ = std::thread(&CameraFeeder::Run, this, options, std::move(callback));
@@ -546,6 +548,45 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     Segmenter segmenter;
     BehindThePerson behindMain, behindInset;
     bool backgroundProblemSeen = false;
+    // Advice about the face's position.
+    FaceFinder faceFinder;
+    HintTracker hints;
+    std::vector<FaceBox> faces;
+    ULONGLONG sourceOpenedAt = 0;
+    ULONGLONG nextLook = 0;
+    int looks = 0;  // tries for the question being answered
+    // Looks at a camera picture as others see it, before a background is put behind the person.
+    auto lookForFace = [&](const uint8_t* data, int w, int h, int stride) {
+        const bool asked = framingAsked_;
+        const bool keep = framingHints_;
+        if (!keep) hints.Reset();
+        if (!asked) looks = 0;
+        const ULONGLONG now = GetTickCount64();
+        // A camera that was just opened needs a moment to find its brightness.
+        if ((!asked && !keep) || !options.onFraming || now - sourceOpenedAt < 1000 || now < nextLook) return;
+        nextLook = now + 500;
+        FramingReport out;
+        out.asked = asked;
+        int luma = 0;
+        if (faceFinder.Find(data, w, h, stride, &faces, &luma)) {
+            const bool mirrored = finishing.effects.mirror != finishing.effects.flip;
+            out.framing = JudgeFraming(faces.data(), static_cast<int>(faces.size()), w, h, luma, mirrored);
+        } else {
+            out.framing.hint = FramingHint::Unavailable;
+        }
+        if (asked) {
+            // One missed picture is not an answer: look a few times before saying there is no face.
+            if (out.framing.hint == FramingHint::NoFace && ++looks < 3) {
+                nextLook = now + 200;
+                return;
+            }
+            framingAsked_ = false;
+            hints.Said(out.framing, now);
+            options.onFraming(out);
+        } else if (hints.Offer(out.framing, now)) {
+            options.onFraming(out);
+        }
+    };
     // A camera picture with effects and label, sent and shown.
     auto deliverCamera = [&](const uint8_t* data, int w, int h, int stride, bool preview) {
         if (finishing.effects.Any()) {
@@ -555,6 +596,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
                 stride = w * 2;
             }
         }
+        lookForFace(data, w, h, stride);
         if (finishing.backgroundMode != BackgroundMode::None) {
             data = behindMain.Apply(&segmenter, data, w, h, stride, finishing);
             stride = w * 2;
@@ -575,6 +617,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
     auto sourceOpen = [&]() { return isCamera ? camera.IsOpen() : isNetwork ? network.IsOpen() : capture.IsOpen(); };
     auto closeSource = [&]() {
         inset.Stop();  // the small camera is on only while the main source is
+        hints.Reset();  // when the camera comes on again, the position is said again
         status.insetProblem = false;
         camera.Close();
         capture.Close();
@@ -616,12 +659,13 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             continue;
         }
         const bool preview = preview_ && options.onPicture;
+        const bool wanted = preview || framingAsked_;  // the camera is wanted even if no program uses Tumon Camera
         // The channel exists only once some program has opened Tumon Camera; look for it a few times a second.
         if (!channel.IsOpen() && GetTickCount64() - lastChannelTry >= 250) {
             lastChannelTry = GetTickCount64();
             channel.Open();
         }
-        if (!channel.IsOpen() && !preview) {
+        if (!channel.IsOpen() && !wanted) {
             if (sourceOpen()) closeSource();
             status.picturesPerSecond = 0;
             status.consumers = 0;
@@ -631,7 +675,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
         }
 
         status.consumers = channel.Consumers();
-        if (!options.always && !preview && status.consumers <= 0) {
+        if (!options.always && !wanted && status.consumers <= 0) {
             if (sourceOpen()) closeSource();
             status.picturesPerSecond = 0;
             enter(FeederState::Waiting);
@@ -641,6 +685,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
 
         // Paused: the camera or screen is closed (its light goes off) and the cover is sent in its place.
         if (!finishing.cover.empty()) {
+            framingAsked_ = false;
             if (sourceOpen()) closeSource();
             status.picturesPerSecond = 0;
             if (channel.IsOpen() &&
@@ -669,11 +714,13 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
                 hr = missing ? MF_E_NOT_FOUND : capture.Open(options.monitor, target);
             }
             if (FAILED(hr)) {
+                framingAsked_ = false;  // the status says what is wrong
                 status.error = hr;
                 enter(missing ? FeederState::CameraMissing : FeederState::CameraProblem);
                 pause(1000);
                 continue;
             }
+            sourceOpenedAt = GetTickCount64();
             status.camera = isCamera ? camera.name : options.camera;
             status.width = isCamera ? camera.width : ScreenCapture::kWidth;
             status.height = isCamera ? camera.height : ScreenCapture::kHeight;
@@ -710,6 +757,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
                         adjusted.resize(picture.size());
                         if (ApplyEffects(out, w, h, w * 2, finishing.effects, adjusted.data())) out = adjusted.data();
                     }
+                    if (isNetwork) lookForFace(out, w, h, w * 2);
                     if (isNetwork && finishing.backgroundMode != BackgroundMode::None) {
                         out = behindMain.Apply(&segmenter, out, w, h, w * 2, finishing);
                     }
@@ -741,6 +789,7 @@ void CameraFeeder::Run(FeederOptions options, Callback callback) {
             }
         }
         if (FAILED(hr)) {
+            framingAsked_ = false;
             closeSource();
             status.error = hr;
             enter(windowGone() ? FeederState::CameraMissing : FeederState::CameraProblem);

@@ -21,6 +21,10 @@ sends data anywhere.*
   Microsoft's ONNX Runtime, which is installed with Tumon and loaded only when a background effect is chosen. No
   picture or result leaves the PC. The runtime's own telemetry, which its official builds have on, is switched off
   by Tumon before the runtime starts. A picture you choose as background is only read from your disk.
+- **Position hints (not yet released).** When you ask where your face is, Tumon gives the picture to the face
+  detector that is part of Windows, on your PC. It finds that there is a face and where, not whose. Nothing about it
+  is saved or sent by Tumon. *Check my position* turns the camera on for a moment if you have pressed *Start* and it
+  was off.
 - **Pause video (from 0.6.0).** While paused, Tumon closes the camera or screen and sends a still picture instead.
 - **Screen and window sharing (from 0.3.0).** When you choose a screen or window and press *Start*,
   everything visible there, including messages and notifications that pop up, goes into Tumon Camera and so to whoever

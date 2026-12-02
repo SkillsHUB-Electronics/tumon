@@ -53,6 +53,17 @@ Each should be spoken **without moving focus**.
 | Press Stop | "Stopped. Press Start..." |
 | Press Esc, then start and stop from the notification area menu | Menu items by name; note whether a status is spoken |
 
+### Position hints (not yet released)
+
+With your camera chosen and *Start* pressed, on the *Video* tab:
+
+| Do | Expect to hear |
+|---|---|
+| *Check my position* (Alt+I; Indonesian Alt+P) | One answer, for example "Move to your left." |
+| Move as it says and check again | The advice gets you to "Your position is good."; left and right are yours |
+| Tick *Keep telling me*, move about | Only changes are spoken, not more than every few seconds |
+| The same while TeamTalk has the focus and sends your video | Note whether you hear the hints at all |
+
 ## 4. Dialogs
 
 - *Network camera settings* (choose *Network camera (RTSP)* as source): three named fields, the password not read aloud,
