@@ -98,6 +98,11 @@ private:
     void StopSending(bool announce = true);
     void OnStatus(const FeederStatus& status);
     void OnPicture(const uint8_t* yuy2, int width, int height, int stride);
+    // Spoken advice about the face's position.
+    void CheckPosition();
+    void OnFraming(const FramingReport& report);
+    void SayPosition(const std::wstring& message, bool announce);  // empty: nothing to show
+    void UpdatePositionHints();
 
     bool PreviewWanted() const;
     Preview* VisiblePreview() const;
@@ -154,6 +159,10 @@ private:
     QLabel* previewLabel_ = nullptr;
     QCheckBox* showPreview_ = nullptr;
     Preview* preview_ = nullptr;
+    QPushButton* positionCheck_ = nullptr;
+    QCheckBox* positionKeep_ = nullptr;
+    QLabel* positionText_ = nullptr;
+    ULONGLONG quietUntil_ = 0;  // the camera going on and off for a position check is not announced
     Preview* insetPreview_ = nullptr;
     QLabel* insetPreviewLabel_ = nullptr;
     QCheckBox* insetEnable_ = nullptr;

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "effects.h"
+#include "framing.h"
 #include "pip.h"
 
 namespace tumon {
@@ -28,6 +29,12 @@ std::vector<std::wstring> ListSourceCameras();
 bool IsTumonCameraInstalled();
 
 enum class SourceKind { Camera, Screen, Window, Network };
+
+// Advice about where the person's face is, for camera and network-camera sources (docs/decisions/0007).
+struct FramingReport {
+    Framing framing;
+    bool asked = false;  // the answer to CheckFraming(), not a change noticed by itself
+};
 
 struct FeederOptions {
     SourceKind kind = SourceKind::Camera;
@@ -48,6 +55,8 @@ struct FeederOptions {
     // For a preview: called on the feeder thread with each YUY2 picture while SetPreview(true). It must return
     // quickly and must not wait for the thread that calls Stop().
     std::function<void(const uint8_t* yuy2, int width, int height, int stride)> onPicture;
+    // Called on the feeder thread with advice about the face's position. The same rules as onPicture.
+    std::function<void(const FramingReport&)> onFraming;
 };
 
 enum class FeederState {
@@ -116,6 +125,10 @@ public:
     }
     // While true, the real camera stays open (even with no program using Tumon Camera) and onPicture is called.
     void SetPreview(bool wanted) { preview_ = wanted; }
+    // Answers once through onFraming. The camera is opened for it if need be, and closed again.
+    void CheckFraming() { framingAsked_ = true; }
+    // While true, changes of the face's position are reported, whenever the camera is open for another reason.
+    void SetFramingHints(bool wanted) { framingHints_ = wanted; }
     // Moves or resizes the small picture while sending.
     void SetInsetLayout(Corner corner, InsetSize size) {
         insetCorner_ = static_cast<int>(corner);
@@ -129,6 +142,8 @@ private:
     std::atomic<bool> stop_{false};
     std::atomic<bool> running_{false};
     std::atomic<bool> preview_{false};
+    std::atomic<bool> framingAsked_{false};
+    std::atomic<bool> framingHints_{false};
     std::atomic<int> insetCorner_{static_cast<int>(Corner::BottomRight)};
     std::atomic<int> insetSize_{static_cast<int>(InsetSize::Medium)};
     std::mutex finishingLock_;

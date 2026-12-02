@@ -42,7 +42,7 @@ Key facts that are easy to miss:
   to 2026-11-30, each with the maintainer's explicit approval; every later release needs their approval again). The published 0.7.1
   installer is the file that was installed on the build PC; releases must attach the source of Qt and FFmpeg
   ([releasing](docs/releasing.md)). CI
-  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (thirteen with `TUMON_AI_DIR`, among them `pip`, `mnemonics`, `effects`, `background` and `segmenter`). Built: camera source DLL, tools, app,
+  (`.github/workflows/ci.yml`) builds on Windows (Qt and FFmpeg included) and runs the CTest tests (fifteen with `TUMON_AI_DIR`, among them `pip`, `mnemonics`, `effects`, `framing`, `face_finder`, `background` and `segmenter`). Built: camera source DLL, tools, app,
   installer. The app has a preview: it holds the camera
   open only while Start is on, the window is visible, its *Video* tab is open (from 0.4.0) and *Show preview* is ticked.
   The window (maintainer's sketch): header, tab row (Video, Presentation, Effects, Guide, Settings, About), source card,
@@ -66,6 +66,10 @@ Key facts that are easy to miss:
   folder with `ORT_DISABLE_TELEMETRY=1` (its official builds send telemetry). Never send an unprocessed picture when
   a background is chosen. See ADR 0006. The mask is refined with a guided filter; *Remove my background* (Presentation
   tab) draws only the person. The maintainer reported blur, edges and the cut-out as good with a real camera.
+- **Position hints (built, not released):** `cpp/src/feeder/framing.*` (pure advice and when to say it) and
+  `face_finder.*` (the Windows face detector). The maintainer reported that they work well with a real camera. ADR 0007
+  stays Proposed until directions and thresholds are confirmed one by one and it is known whether screen readers speak
+  them while TeamTalk has the focus.
 - **Effects stage A (released in 0.6.0):** `cpp/src/feeder/effects.*` (mirror, flip, turn, zoom, colour, name label)
   and *Pause video* (closes the source, sends a cover).
 - **With no source running the camera shows the idle picture** (`cpp/src/source/idle_screen.*`): artwork from

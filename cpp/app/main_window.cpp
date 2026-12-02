@@ -33,6 +33,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "../src/feeder/face_finder.h"
 #include "../src/feeder/pip.h"
 #include "../src/feeder/rtsp_source.h"
 #include "../src/feeder/rtsp_url.h"
@@ -283,6 +284,33 @@ QWidget* MainWindow::BuildVideoPage() {
     top->addWidget(showPreview_);
     layout->addLayout(top);
     layout->addWidget(preview_ = new Preview, 1);
+    // Where the face is, in words.
+    auto* position = new QHBoxLayout;
+    positionCheck_ = new QPushButton;
+    positionKeep_ = new QCheckBox;
+    positionKeep_->setChecked(settings_.positionHints);
+    positionText_ = Readable();
+    positionText_->setVisible(false);
+    position->addWidget(positionCheck_);
+    position->addWidget(positionKeep_);
+    position->addSpacing(8);
+    position->addWidget(positionText_, 1);
+    position->addStretch(0);
+    layout->addLayout(position);
+    positionCheck_->setVisible(FaceFinder::Supported());
+    positionKeep_->setVisible(FaceFinder::Supported());
+    connect(positionCheck_, &QPushButton::clicked, this, [this] { CheckPosition(); });
+    connect(positionKeep_, &QCheckBox::toggled, this, [this](bool on) {
+        settings_.positionHints = on;
+        SaveSettings(settings_);
+        UpdatePositionHints();
+        const bool camera = sendingKind_ == SourceKind::Camera || sendingKind_ == SourceKind::Network;
+        std::wstring note;  // why nothing will be heard yet
+        if (on && !sending_) note = text_->positionNeedStart;
+        else if (on && !camera) note = text_->positionCameraOnly;
+        else if (on && !PreviewWanted() && lastStatus_.consumers <= 0) note = text_->positionWaiting;
+        SayPosition(note, true);
+    });
     connect(showPreview_, &QCheckBox::toggled, this, [this](bool on) {
         settings_.showPreview = on;
         SaveSettings(settings_);
@@ -678,6 +706,7 @@ void MainWindow::SetPaused(bool paused) {
     if (!sending_) return;
     paused_ = paused;
     ApplyFinishing();
+    SayPosition(std::wstring(), false);
     ShowStatus(true);
     UpdatePreview();
 }
@@ -916,6 +945,9 @@ void MainWindow::Retranslate() {
     network_->setText(T(t.networkButton));
     previewLabel_->setText(T(t.previewLabel));
     showPreview_->setText(T(t.showPreview));
+    positionCheck_->setText(T(t.positionCheck));
+    positionKeep_->setText(T(t.positionKeep));
+    if (positionText_->isVisibleTo(this)) SayPosition(std::wstring(), false);  // it was in the other language
     insetPreviewLabel_->setText(T(t.previewLabel));
     insetEnable_->setText(T(t.insetEnable));
     insetCameraLabel_->setText(T(t.insetCameraLabel));
@@ -1269,6 +1301,14 @@ void MainWindow::StartSending() {
     options.onPicture = [this, session](const uint8_t* yuy2, int width, int height, int stride) {
         if (session == session_) OnPicture(yuy2, width, height, stride);
     };
+    options.onFraming = [this, session](const FramingReport& report) {
+        QMetaObject::invokeMethod(this, [this, session, report] {
+            if (session == session_) OnFraming(report);
+        }, Qt::QueuedConnection);
+    };
+    quietUntil_ = 0;
+    SayPosition(std::wstring(), false);
+    UpdatePositionHints();
     feeder_.Start(options, [this, session](const FeederStatus& status) {
         QMetaObject::invokeMethod(this, [this, session, status] {
             if (session == session_) OnStatus(status);
@@ -1291,6 +1331,8 @@ void MainWindow::StopSending(bool announce) {
     ApplyFinishing();
     lastStatus_ = FeederStatus{};
     shownState_ = FeederState::Stopped;
+    quietUntil_ = 0;
+    SayPosition(std::wstring(), false);
     SetIcons();
     UpdateInsetControls();
     ShowStatus(announce);
@@ -1322,7 +1364,11 @@ void MainWindow::OnStatus(const FeederStatus& status) {
         SayStatus(text_->statusWindowGone, true);
         return;
     }
-    ShowStatus(changed);  // announce changes of state, not the picture count every two seconds
+    // The camera going on and off for a position check would talk over the answer.
+    const bool onOrOff = status.state == FeederState::Streaming || status.state == FeederState::Waiting;
+    if (!onOrOff) quietUntil_ = 0;
+    const bool quiet = onOrOff && status.consumers <= 0 && GetTickCount64() < quietUntil_;
+    ShowStatus(changed && !quiet);  // announce changes of state, not the picture count every two seconds
     if (changed) UpdatePreview();
 }
 
@@ -1346,6 +1392,48 @@ void MainWindow::OnPicture(const uint8_t* yuy2, int width, int height, int strid
         }
         if (ok && session == session_ && PreviewWanted()) VisiblePreview()->SetPicture(image);
     }, Qt::QueuedConnection);
+}
+
+// ------------------------------------------------------------------------------------------ position hints
+
+void MainWindow::UpdatePositionHints() {
+    feeder_.SetFramingHints(settings_.positionHints && FaceFinder::Supported() &&
+                            (sendingKind_ == SourceKind::Camera || sendingKind_ == SourceKind::Network));
+}
+
+void MainWindow::SayPosition(const std::wstring& message, bool announce) {
+    positionText_->setText(T(message));
+    positionText_->setAccessibleName(positionText_->text());
+    positionText_->setVisible(!message.empty());
+    if (announce && !message.empty()) {
+        QAccessibleAnnouncementEvent event(this, positionText_->text());
+        QAccessible::updateAccessibility(&event);
+    }
+}
+
+// Never turns the camera on without Start.
+void MainWindow::CheckPosition() {
+    const Strings& t = *text_;
+    if (!sending_) return SayPosition(t.positionNeedStart, true);
+    if (sendingKind_ != SourceKind::Camera && sendingKind_ != SourceKind::Network) {
+        return SayPosition(t.positionCameraOnly, true);
+    }
+    if (paused_) return SayPosition(t.positionPaused, true);
+    quietUntil_ = GetTickCount64() + 15000;  // shortened when the answer comes
+    SayPosition(t.positionChecking, false);
+    feeder_.CheckFraming();
+}
+
+void MainWindow::OnFraming(const FramingReport& report) {
+    if (!sending_ || paused_) return;
+    if (report.asked) quietUntil_ = GetTickCount64() + 2000;
+    std::wstring message = text_->positionHints[static_cast<int>(report.framing.hint)];
+    if (report.framing.faces > 1) {
+        wchar_t more[200];
+        swprintf_s(more, text_->positionFaces, report.framing.faces);
+        message += more;
+    }
+    SayPosition(message, true);
 }
 
 // ------------------------------------------------------------------------------------------ preview and status

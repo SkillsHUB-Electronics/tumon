@@ -11,6 +11,7 @@ never deleted; a changed decision gets a new record that supersedes the old one.
 | [0004](0004-rtsp-with-ffmpeg.md) | Network (RTSP) cameras through FFmpeg, built as LGPL DLLs | Accepted |
 | [0005](0005-qt-widgets-app.md) | Build the app with Qt Widgets (C++) | Accepted |
 | [0006](0006-onnx-runtime-for-segmentation.md) | Run person segmentation with a bundled ONNX Runtime | Accepted |
+| [0007](0007-spoken-framing-hints.md) | Spoken hints about the face's position, with the Windows face detector | Proposed |
 
 ## Template
 
